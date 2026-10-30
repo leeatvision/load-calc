@@ -1,0 +1,8 @@
+{
+  "company": "Your Company",
+  "themeColor": "#3B6FC4",
+  "storagePrefix": "loadcalc",
+  "supabaseUrl": "",
+  "supabaseKey": "",
+  "print": { "accent": "3B6FC4", "soft": "E6EEF9", "tint": "D9E4F5", "pale": "EEF3FB" }
+}

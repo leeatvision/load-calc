@@ -1,0 +1,4 @@
+# brand/ is the private brand checkout; _site/ is the build output (scripts/build.mjs).
+brand/
+.brand-repo/
+_site/

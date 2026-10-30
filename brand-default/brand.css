@@ -1,0 +1,11 @@
+/* Placeholder brand colours (light, then dark). A real brand folder replaces this file. */
+:root{
+  --accent:#3B6FC4; --accent-hover:#2F5AA0; --accent-ink:#FFFFFF; --accent-text:#24467D; --accent-soft:#E6EEF9;
+  --t2:#EEF3FB; --t5:#D9E4F5; --t7:#E6EEF9;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --accent:#6F9BE0; --accent-hover:#8DB0E8; --accent-ink:#111111; --accent-text:#8DB0E8; --accent-soft:#1A2433;
+  --t2:#172030; --t5:#1A2638; --t7:#151D2A}}
+:root[data-theme="dark"]{
+  --accent:#6F9BE0; --accent-hover:#8DB0E8; --accent-ink:#111111; --accent-text:#8DB0E8; --accent-soft:#1A2433;
+  --t2:#172030; --t5:#1A2638; --t7:#151D2A}
