@@ -95,7 +95,7 @@ Section 10 has the full calculation engine source. The UI and Excel code is in t
 
 ### 4.1 Standard method (`standard()`)
 
-1. **General lighting (120.41):** 2 VA/ft², plus small-appliance circuits (minimum 2) and laundry circuits (**minimum 1**) at 1,500 VA each. Then **Table 120.42**: first 3,000 VA at 100%, 3,001 to 120,000 VA at 35%, remainder at 25%.
+1. **General lighting (120.41):** 2 VA/ft², plus small-appliance circuits (minimum 2) and laundry circuits (**minimum 1**) at 1,500 VA each. Then **Table 120.45**: first 3,000 VA at 100%, 3,001 to 120,000 VA at 35%, remainder at 25%.
 2. **Fastened-in-place appliances (120.53):** if four or more appliances are rated **500 VA or more** (motor rows: **696 VA or more**, about ¼ hp), those are taken at 75%. Smaller appliances aren't counted toward the four and stay at 100%.
 3. **Dryers (120.54):** each at the larger of 5,000 VA or nameplate, then the **Table 120.54** factor for the count.
 4. **Cooking (Table 120.55):** units of 1¾ kW or less at nameplate. Over 1¾ kW to under 3½ kW uses Column A, 3½ to 8¾ kW uses Column B (Note 3), and over 8¾ kW uses Column C with Notes 1 and 2. Note 4 is opt-in and warns when more than 3 units are combined.
@@ -108,6 +108,7 @@ Section 10 has the full calculation engine source. The UI and Excel code is in t
 6. **25% of the largest motor (120.50):** the largest single unit among the appliance and other-load motors and the governing mode's motors. Those are the air handler / furnace, plus the A/C compressor or the heat pump compressor when that mode includes it.
 7. **EV chargers (120.57):** the larger of nameplate or 7,200 VA, at 100%. The setpoint (120.7) replaces it only when the "listed load-management system" box is ticked.
 8. **Other loads:** at 100%. A Motor tick puts the row into the largest-motor comparison.
+9. **Heavier leg (added after round 4, from Annex D Example D1(b)):** 240 V loads split evenly across both legs. Each 120 V load goes on one leg, largest first onto whichever leg is lighter. Each leg's current = (total − 120 V loads − motor line) ÷ 240 + that leg's 120 V loads ÷ 120 + 25% of the largest motor on that leg (240 V motors count on both legs). When the heavier leg is above total ÷ 240, the difference goes in as a line "Heavier leg: 120 V loads on separate legs", so total ÷ 240 equals the heavier leg. D1(b): Leg A 96 A, Leg B 101 A, 110 A service, the same as the 2026 printed figures.
 
 ### 4.2 Optional method (`optional()`)
 
@@ -123,6 +124,8 @@ Section 10 has the full calculation engine source. The UI and Excel code is in t
    - "Air handler / furnace only" when there's no electric heat or cooling.
    - The air handler / furnace is added at 100% to every option (J3).
 3. **EV chargers (120.82(D)):** at 100%, the larger of nameplate or 7,200 VA, or the setpoint (J2).
+
+**Optional and Existing:** Annex D's Optional examples (D2) divide the total by 240 V, and the calculator does the same, so it matches them. It warns when the 120 V imbalance (at Standard demand) would need the next service size.
 
 ### 4.3 Shared
 
@@ -140,7 +143,7 @@ The neutral is computed inside `standard()` as `res.neutral`. It's shown in all 
 
 | Load | On the neutral |
 |---|---|
-| General lighting, small-appliance and laundry (Table 120.42 demand) | 100% |
+| General lighting, small-appliance and laundry (Table 120.45 demand) | 100% |
 | Fastened-in-place appliances on 120 V | Their 120.53 demand share (75% when that factor applies) |
 | Appliances and other loads marked **240 V** | 0 |
 | Cooking (Table 120.55 demand) | **70%** (120.61(B)) |
@@ -151,11 +154,11 @@ The neutral is computed inside `standard()` as `res.neutral`. It's shown in all 
 | 25% of the largest motor | Added only if that motor is on 120 V |
 | Other loads on 120 V | 100% |
 
-Then amps = VA ÷ 240. **This assumes the 120 V load is split evenly across the two legs**, and the app now says so wherever the neutral is shown. **Above 200 A, the part over 200 A is taken at 70%** (120.61(B)(2)).
+**Changed after round 4:** the loads that use both legs (lighting and receptacles, plus ranges and dryers at 70%) are divided by 240 V. 120 V loads are placed on legs as in Section 4.1 step 9. The neutral takes the heavier leg's 120 V load ÷ 120 V, plus 25% of the largest 120 V motor. **Above 200 A, the part over 200 A is taken at 70%** (120.61(B)(2)). Cooling and other-heat rows now have a 240 V box too, ticked by default, so a 120 V room A/C or bath heater can be marked.
 
 **The 240 V flag:** appliance, other-load, EV and air handler rows have a **240 V** tick box. Defaults when untouched: EV ticked; air handler ticked unless the heat type is None; appliances and other loads unticked unless the name contains "240 V". (Round 4 removed the old name match on water heater, pool, spa and so on.) Picking a catalogue item resets the box to its default.
 
-Example house: 6,290 + (1,200 + 900 + 1,500) × 75% + 70% × 7,930 + 70% × 5,600 = **18,461 VA → 77 A**. The water heater row is explicitly 240 V and left out.
+Example house: (6,290 + 70% × 7,930 + 70% × 5,600) ÷ 240 = 65.7 A, plus the heavier leg's 120 V loads (dishwasher 900 and disposal 675 at 75%, with the microwave's 1,125 on the other leg), 1,575 + 25% × 900 = 1,800 VA ÷ 120 = 15 A, giving **81 A**. The water heater row is explicitly 240 V and left out.
 
 **Questions for you:**
 - **N1.** Is it right to base the neutral on Standard-method demand while the service is sized by the Optional method?
@@ -285,6 +288,8 @@ All tests ran in headless Chromium against the built page. The CDN libraries wer
 - **J10.** The neutral (Section 5) is always from Standard-method demand.
 - **J11.** 120.53 ¼ hp threshold: 696 VA for motor rows (Table 430.248, 5.8 A at 120 V); 500 VA for other rows, VA standing in for W.
 - **J12.** Other electric heat in the Optional method takes the space-heater percentages (65% / 40%) inside every heating option.
+- **J13.** Heavier-leg sizing (Section 4.1 step 9) is applied in the Standard method only, as in Annex D Example D1(b). Optional and Existing only warn (D2 examples use total ÷ 240).
+- **J14.** The lighting demand table is cited as **Table 120.45**, per PowerEstimator's check against the NFPA text (2023 had moved it to 220.45). Earlier versions cited 120.42.
 
 ---
 
@@ -299,11 +304,13 @@ Claude ran published worked examples through the current engine. Page fetches we
 | Annex D **D2(c)**, Optional, heat pump: 2,000 ft², range 12 kW, water heater 4.5 kW, dishwasher 1.2 kW, dryer 5 kW, 5,760 VA heat pump + 15 kW strips | 2023 printed 34,790 VA / 145 A; 2026 **32,790 VA / 137 A / 150 A** | 32,790 VA, 137 A, 150 A | ✓ exact |
 | 120.83, all existing, 29,600 VA connected (tsaielectro.com) | 8,000 + 40% × 21,600 = **16,640 VA** | 16,640 VA | ✓ |
 | Table 120.83 percentages and fill order | Several sources: 8 kVA at 100%, existing 40%, new EVSE and central resistance heat 80%, other new 50%. The 8 kVA is filled with existing load first, then new load at the lowest percentage first. | Same (J9) | ✓ |
-| Annex D **D1(b)**, Standard: D1(a) + 6 A 240 V and 12 A 120 V room A/C, 8 A disposer, 10 A dishwasher | NEC places each 120 V load on a line and sizes on the heavier line: 2023 printed 99 / 84 (neutral) / **104 A → 110 A service** | 23,475 VA ÷ 240 = **98 A → 100 A**, because it assumes the 120 V load is split evenly | **Differs.** See below. |
+| Annex D **D1(b)**, Standard: D1(a) + 6 A 240 V and 12 A 120 V room A/C, 8 A disposer, 10 A dishwasher | 2026 printed (per thepowerestimator.com): Line A **96 A**, neutral **81 A**, Line B **101 A**, **110 A** service | Before the change: 98 A → 100 A. **Now: Leg A 96.3 A, Leg B 101.3 A, 110 A service.** Neutral 79 A (see below). | ✓ service; neutral 2 A lower |
+| PowerEstimator 2,050 ft² house: 10 kW range, 5 kVA dryer, 4.5 kVA water heater, dishwasher, disposal, 3,600 VA heat pump + 7.5 kW strips, 32 A EV | 2026 Standard 44,240 VA / 184 A / 200 A; Optional 33,035 VA / 138 A / 150 A | Optional **33,035** ✓. Standard **44,240** with the dishwasher and disposal set to 240 V; with them on 120 V, 44,540 (+300 VA heavier leg; their engine has no per-leg model) | ✓ |
+| tsaielectro.com 120.83: 1,800 ft², 12 kW range, 5 kW dryer, 4.5 kW water heater; then a new 7,200 VA EVSE or a new 10 kW furnace | 16,640; 22,400 (93.3 A); 24,640 (102.7 A) | 16,640; 22,400; 24,640 | ✓ |
 
-**Where we differ from the published examples:**
-1. **Unbalanced 120 V loads (D1(b)).** Annex D puts each 120 V appliance on a specific line, and the service is sized on the heavier line. The calculator divides the total VA by 240 V. With large 120 V loads on one leg, it can pick a service one size smaller than the Annex D approach would. It doesn't record which leg a load is on.
-2. **120.57 EVSE value.** Some 2026 summaries read 120.57 as "nameplate, or 7,200 VA where the nameplate is unknown". The calculator uses the larger of the two (J2). That only matters for chargers below 30 A, and it errs high.
+**Where we still differ from the published examples:**
+1. **D1(b) neutral: 79 A here, 81 A printed.** The printed neutral column adds the 120 V A/C (12 A, Line A), the disposer (8 A, Line B) and 25% of the A/C (3 A). Those loads are on opposite legs. The calculator takes the heavier leg's 120 V load (dishwasher 10 + disposer 8 = 18 A) plus 25% of the largest 120 V motor (3 A), which gives 21 A. Annex D Example D2(a), however, divides its 120 V dishwasher by 240 V (62 A printed). The calculator gives 67 A there, which is higher. So Annex D isn't consistent on this point. Please rule on it.
+2. **120.57 EVSE value.** PowerEstimator verified 120.57 against the 2026 text as "nameplate if available, otherwise 7,200 VA". The calculator keeps the larger of the two (J2), which is higher for chargers under 30 A. That was kept on purpose so the calculator never sizes below the code.
 3. **125% on EVSE.** Most 2026 summaries say 120.5(E) removes the 125% continuous-load factor from load calculations. The calculator doesn't apply it. At least one online calculator (sparkshift.app) still adds 125% for EVSE, so its results run higher.
 4. **Power control systems (Annex D Example D15, 120.7).** In D15(a), a 29,040 VA / 121 A dwelling on a 100 A service adds a 50 A charger behind a monitoring PCS set to 80 A, and gets 17,040 VA / 71 A. The calculator has no model of a whole-service PCS, only per-charger setpoints (J8).
 
@@ -311,7 +318,7 @@ Sources: thepowerestimator.com (methodology page and "one house run both ways"),
 
 ---
 
-## 10. Appendix: calculation engine source (from `index.html`, commit `0ba868b` on `main`)
+## 10. Appendix: calculation engine source (from `index.html`, branch `claude/relaxed-newton-qqsoqx`, after the heavier-leg change)
 
 ```js
 // ---- Load calculation engine: NEC 2026 Article 120, one-family dwelling, 120/240 V single-phase ----
@@ -409,6 +416,11 @@ const LC = (() => {
     const airDflt = h.heatType !== 'none';
     const air120 = L.blower.filter(r => !is240(r, airDflt)).reduce((t, r) => t + r.q * r.va, 0);
     const airTop = L.blower.reduce((m, r) => r.va > m.va ? r : m, { va: 0 });
+    const coolTop = L.cool.reduce((m, r) => r.va > m.va ? r : m, { va: 0 });
+    // 120 V rows of a mode, one item per unit, for the leg and neutral calculations. Cooling and other electric
+    // heat default to 240 V; the air handler defaults by heat type (a gas furnace blower is 120 V).
+    const rows120 = keys => keys.flatMap(k => ['cool', 'xheat', 'blower'].includes(k) ? L[k].filter(r => !is240(r, k === 'blower' ? airDflt : true))
+      .flatMap(r => Array.from({ length: r.q }, () => ({ n: NAME[k], va: r.va, motor: k !== 'xheat' }))) : []);
     const xUnits = L.xheat.reduce((t, r) => t + r.q, 0);
     // Operating modes. Each lists the categories that run together. Interlocked heat pump: compressor and strips
     // are separate modes. The air handler runs in every mode; other electric heat joins every heating mode.
@@ -427,10 +439,10 @@ const LC = (() => {
     modes.forEach(m => { if (tot0('blower')) m.keys.push('blower');
       m.va = m.keys.reduce((t, k) => t + tot0(k), 0);
       m.desc = m.keys.map(k => `${NAME[k]} ${d(k)}`).join(' + ') + ' VA';
-      m.motors = [...(m.keys.includes('comp') ? [{ n: 'Heat pump compressor', va: big('comp') }] : []), ...(m.keys.includes('cool') ? [{ n: 'A/C compressor', va: big('cool') }] : []),
+      m.motors = [...(m.keys.includes('comp') ? [{ n: 'Heat pump compressor', va: big('comp') }] : []), ...(m.keys.includes('cool') ? [{ n: 'A/C compressor', va: coolTop.va, v120: !is240(coolTop, true) }] : []),
         ...(m.keys.includes('blower') ? [{ n: 'Air handler / furnace blower', va: airTop.va, v120: !is240(airTop, airDflt) }] : [])]; });
     return { blower: tot('blower'), cool: tot('cool'), type: h.heatType, heat: tot('heat'), comp: tot('comp'), supp: tot('supp'), xheat: tot('xheat'), xUnits,
-      blowerEach: big('blower'), coolEach: big('cool'), compEach: big('comp'), d, tot, modes, air120,
+      blowerEach: big('blower'), coolEach: big('cool'), compEach: big('comp'), d, tot, modes, air120, rows120,
       interlock: !!h.interlock, units: Math.max(1, parseInt(h.units) || 1) };
   }
 
@@ -468,7 +480,7 @@ const LC = (() => {
     lines.push({ ref: '120.41', label: 'General lighting and receptacles', detail: `${fmt(sqft)} ft² × 2 VA`, va: gl, sub: true, x: { qty: sqft, qu: 'ft²', rate: 2, ru: 'VA per ft²', conn: gl, basis: 'Dwelling unit load' } });
     lines.push({ ref: '120.52(A)', label: 'Small-appliance circuits', detail: `${sa} × 1,500 VA`, va: sav, sub: true, x: { qty: sa, qu: 'circuits', rate: 1500, ru: 'VA per circuit', conn: sav, basis: 'Minimum of two circuits' } });
     lines.push({ ref: '120.52(B)', label: 'Laundry circuit', detail: `${ld} × 1,500 VA`, va: lav, sub: true, x: { qty: ld, qu: 'circuits', rate: 1500, ru: 'VA per circuit', conn: lav, basis: 'Minimum of one circuit' } });
-    lines.push({ ref: 'Table 120.42', label: 'General lighting demand', detail: `${fmt(grp)} VA: first 3,000 at 100%, next at 35%`, va: glDem, x: { conn: grp, basis: 'First 3,000 VA at 100%, 3,001 to 120,000 VA at 35%, remainder at 25%' } });
+    lines.push({ ref: 'Table 120.45', label: 'General lighting demand', detail: `${fmt(grp)} VA: first 3,000 at 100%, next at 35%`, va: glDem, x: { conn: grp, basis: 'First 3,000 VA at 100%, 3,001 to 120,000 VA at 35%, remainder at 25%' } });
     // 2. Fastened-in-place appliances
     const apps = (s.appliances || []).filter(x => num(x.va));
     const appSum = apps.reduce((t, x) => t + num(x.va), 0);
@@ -516,24 +528,38 @@ const LC = (() => {
     // 8. Other loads at 100%
     (s.other || []).filter(x => num(x.va)).forEach(x => lines.push({ ref: '—', label: x.name || 'Other load', detail: 'At 100%', va: num(x.va), x: { conn: num(x.va), pct: 100, basis: 'At 100%' } }));
     overWarn(s, warn);
+    // 120 V loads, one item per unit, at their Standard-method demand. Each sits on one leg (Annex D, Example D1(b)).
+    const items = [
+      ...apps.filter(a => !is240(a)).map(a => ({ n: a.name || 'Appliance', va: num(a.va) * (four && elig53(a) ? 0.75 : 1), mva: a.motor ? num(a.va) : 0 })),
+      ...(gov ? h.rows120(gov.keys).map(r => ({ n: r.n, va: r.va, mva: r.motor ? r.va : 0 })) : []),
+      ...(s.evse || []).filter(e => (num(e.va) || num(e.setpoint)) && !is240(e, true)).map(e => ({ n: e.name || 'EV charger', va: evseVA(e).va, mva: 0 })),
+      ...(s.other || []).filter(x => num(x.va) && !is240(x)).map(x => ({ n: x.name || 'Other load', va: num(x.va), mva: x.motor ? num(x.va) : 0 }))];
+    const lg = legSplit(items);
+    const m240 = motors.filter(m => !m.v120).reduce((t, m) => Math.max(t, m.va / V), 0);   // 240 V motors load both legs
+    const mLeg = side => Math.max(m240, ...side.filter(i => i.mva).map(i => i.mva / 120)); // largest motor amps on a leg
+    const motorLine = motors.length && motors[0].va ? motors[0].va * 0.25 : 0;
+    const base = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0) - lg.A - lg.B - motorLine;
+    const legA = base / V + lg.A / 120 + 0.25 * mLeg(lg.onA), legB = base / V + lg.B / 120 + 0.25 * mLeg(lg.onB);
+    const pre = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0), heavy = Math.max(legA, legB) * V;
+    if (heavy - pre > 0.5) lines.push({ ref: '120.5 / Annex D', label: 'Heavier leg: 120 V loads on separate legs',
+      detail: `Leg A ${Math.round(legA * 10) / 10} A, Leg B ${Math.round(legB * 10) / 10} A, each with 25% of the largest motor on it; the service is sized on the heavier leg`, va: heavy - pre,
+      x: { conn: heavy - pre, pct: 100, basis: '120 V loads placed largest first on the lighter leg; added so that total ÷ 240 V equals the heavier leg' } });
     const total = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0);
     const res = finish(lines, total, warn, s, [...(ck.notes.some(n => n.includes('27 kW') || n.includes('more than 12')) ? ['Cooking equipment outside Table 120.55'] : []), ...(s.cookCombine && ckList.length > 3 ? ['Note 4 applied to more than three cooking units'] : [])]);
-    // Service neutral (120.61), from the Standard-method demand loads. Only 120 V loads count; 240 V-only loads
-    // (marked or inferred) put nothing on the neutral. Ranges, ovens, cooktops and dryers at 70% of their demand.
-    // EV chargers and HVAC compressors and strips are taken as 240 V. A gas furnace blower (no electric heat) is 120 V.
-    const np = [];
-    np.push({ label: 'General lighting, small-appliance and laundry (Table 120.42 demand)', va: glDem });
-    const a120 = apps.filter(a => !is240(a)); if (a120.length) np.push({ label: `Fastened-in-place appliances on 120 V (${a120.length})`, va: a120.reduce((t, a) => t + num(a.va) * (four && elig53(a) ? 0.75 : 1), 0) });
-    if (ck.va) np.push({ label: 'Cooking at 70% of demand (120.61(B))', va: ck.va * 0.7 });
-    if (drDem) np.push({ label: 'Dryers at 70% of demand (120.61(B))', va: drDem * 0.7 });
-    if (gov && h.air120) np.push({ label: 'Air handler / furnace on 120 V', va: h.air120 });
-    if (motors.length && motors[0].va && motors[0].v120) np.push({ label: '25% of largest motor (120 V): ' + motors[0].n, va: motors[0].va * 0.25 });
-    const ev120 = (s.evse || []).filter(e => (num(e.va) || num(e.setpoint)) && !is240(e, true)); if (ev120.length) np.push({ label: `EV chargers on 120 V (${ev120.length})`, va: ev120.reduce((t, e) => t + evseVA(e).va, 0) });
-    const o120 = (s.other || []).filter(x => num(x.va) && !is240(x)); if (o120.length) np.push({ label: `Other loads on 120 V (${o120.length})`, va: o120.reduce((t, x) => t + num(x.va), 0) });
-    const nva = np.reduce((t, p) => t + p.va, 0), na = nva / V;
+    // Service neutral (120.61), from the Standard-method demand loads. Loads that use both legs and the neutral
+    // (lighting and receptacles; ranges, ovens, cooktops and dryers at 70% of demand, 120.61(B)) divide by 240 V.
+    // 120 V loads sit on one leg each, so the neutral takes the heavier leg's 120 V load ÷ 120 V, plus 25% of the
+    // largest 120 V motor. 240 V-only loads put nothing on the neutral.
+    const nb = [{ label: 'General lighting, small-appliance and laundry (Table 120.45 demand)', va: glDem }];
+    if (ck.va) nb.push({ label: 'Cooking at 70% of demand (120.61(B))', va: ck.va * 0.7 });
+    if (drDem) nb.push({ label: 'Dryers at 70% of demand (120.61(B))', va: drDem * 0.7 });
+    const bal = nb.reduce((t, p) => t + p.va, 0);
+    const m120 = Math.max(0, ...items.filter(i => i.mva).map(i => i.mva));
+    const nA = lg.A + 0.25 * m120, nB = lg.B + 0.25 * m120, heavyN = Math.max(nA, nB);
+    const na = bal / V + heavyN / 120, nva = na * V;
     const nadj = na > 200 ? 200 + (na - 200) * 0.7 : na;
-    // 120 V loads are taken as balanced across the two legs, so neutral amps = 120 V load ÷ 240 V.
-    res.neutral = { va: nva, amps: amps(nadj * V), over200: na > 200, rawAmps: amps(nva), parts: np };
+    res.neutral = { va: nva, bal, leg: heavyN, legA: nA, legB: nB, legA0: lg.A, legB0: lg.B, legAmps: [legA, legB], items: items.length, amps: amps(nadj * V), over200: na > 200, rawAmps: amps(nva),
+      parts: [...nb, ...(items.length ? [{ label: `Heavier leg's 120 V loads (${fmt(heavyN)} VA ÷ 120 V, shown as ${fmt(2 * heavyN)} VA at 240 V)`, va: 2 * heavyN }] : [])] };
     return res;
   }
 
@@ -585,6 +611,7 @@ const LC = (() => {
     (s.evse || []).filter(e => num(e.va) || num(e.setpoint)).forEach(e => { const r = evseVA(e); lines.push({ ref: '120.82(D) / 120.57', label: e.name || 'EV charger', detail: r.how + ' at 100%', va: r.va, x: { qty: r.np, qu: 'VA nameplate', conn: r.va, pct: 100, basis: r.basis } }); });
     overWarn(s, warn);
     const total = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0);
+    legWarn(s0, total, warn);
     // 120.82(A) needs a service or feeder of 100 A or more; a one-family service is never smaller (230.79(C)).
     return finish(lines, total, warn, s);
   }
@@ -640,10 +667,27 @@ const LC = (() => {
     warn.push('Table 120.83 percentages (100% of the first 8 kVA, 40% existing, 80% new EVSE and central resistance heat, 50% other new load) are from summaries of NFPA 70-2026. Check them against the adopted code book.');
     overWarn(s, warn);
     const total = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0);
+    legWarn(s0, total, warn);
     const res = finish(lines, total, warn, s);
     const svc = parseInt(s.existSvc) || 0;
     if (svc) res.existing = res.provisional.length ? { rating: svc, ok: null } : { rating: svc, ok: res.amps <= svc };
     return res;
+  }
+
+  // Place 120 V items on legs A and B, largest first on the lighter leg (as a panel would be balanced).
+  function legSplit(items) {
+    const onA = [], onB = []; let A = 0, B = 0;
+    [...items].sort((x, y) => y.va - x.va).forEach(i => { if (A <= B) { onA.push(i); A += i.va; } else { onB.push(i); B += i.va; } });
+    return { A, B, onA, onB };
+  }
+  // Optional and Existing: Annex D's Optional examples (D2) divide the total by 240 V, so the result is left as
+  // it is, but a warning is given when the heavier leg would need a larger service. The imbalance is the
+  // difference between the legs' 120 V loads at Standard-method demand.
+  function legWarn(s0, total, warn) {
+    const n = standard(s0).neutral, d = Math.abs(n.legA0 - n.legB0);
+    if (d < 1) return;
+    const a = amps(total + d), now = serviceFor(amps(total)), need = serviceFor(a);
+    if (need && now && need > now) warn.push(`120 V loads are unbalanced between the legs (${fmt(n.legA0)} VA and ${fmt(n.legB0)} VA). The heavier leg comes to about ${a} A, which needs a ${need} A service. Spread the 120 V loads across both legs, or size for ${need} A.`);
   }
 
   // A result is provisional when an input is missing or outside what the calculator handles; the UI and the

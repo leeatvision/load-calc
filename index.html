@@ -387,6 +387,11 @@ const LC = (() => {
     const airDflt = h.heatType !== 'none';
     const air120 = L.blower.filter(r => !is240(r, airDflt)).reduce((t, r) => t + r.q * r.va, 0);
     const airTop = L.blower.reduce((m, r) => r.va > m.va ? r : m, { va: 0 });
+    const coolTop = L.cool.reduce((m, r) => r.va > m.va ? r : m, { va: 0 });
+    // 120 V rows of a mode, one item per unit, for the leg and neutral calculations. Cooling and other electric
+    // heat default to 240 V; the air handler defaults by heat type (a gas furnace blower is 120 V).
+    const rows120 = keys => keys.flatMap(k => ['cool', 'xheat', 'blower'].includes(k) ? L[k].filter(r => !is240(r, k === 'blower' ? airDflt : true))
+      .flatMap(r => Array.from({ length: r.q }, () => ({ n: NAME[k], va: r.va, motor: k !== 'xheat' }))) : []);
     const xUnits = L.xheat.reduce((t, r) => t + r.q, 0);
     // Operating modes. Each lists the categories that run together. Interlocked heat pump: compressor and strips
     // are separate modes. The air handler runs in every mode; other electric heat joins every heating mode.
@@ -405,10 +410,10 @@ const LC = (() => {
     modes.forEach(m => { if (tot0('blower')) m.keys.push('blower');
       m.va = m.keys.reduce((t, k) => t + tot0(k), 0);
       m.desc = m.keys.map(k => `${NAME[k]} ${d(k)}`).join(' + ') + ' VA';
-      m.motors = [...(m.keys.includes('comp') ? [{ n: 'Heat pump compressor', va: big('comp') }] : []), ...(m.keys.includes('cool') ? [{ n: 'A/C compressor', va: big('cool') }] : []),
+      m.motors = [...(m.keys.includes('comp') ? [{ n: 'Heat pump compressor', va: big('comp') }] : []), ...(m.keys.includes('cool') ? [{ n: 'A/C compressor', va: coolTop.va, v120: !is240(coolTop, true) }] : []),
         ...(m.keys.includes('blower') ? [{ n: 'Air handler / furnace blower', va: airTop.va, v120: !is240(airTop, airDflt) }] : [])]; });
     return { blower: tot('blower'), cool: tot('cool'), type: h.heatType, heat: tot('heat'), comp: tot('comp'), supp: tot('supp'), xheat: tot('xheat'), xUnits,
-      blowerEach: big('blower'), coolEach: big('cool'), compEach: big('comp'), d, tot, modes, air120,
+      blowerEach: big('blower'), coolEach: big('cool'), compEach: big('comp'), d, tot, modes, air120, rows120,
       interlock: !!h.interlock, units: Math.max(1, parseInt(h.units) || 1) };
   }
 
@@ -446,7 +451,7 @@ const LC = (() => {
     lines.push({ ref: '120.41', label: 'General lighting and receptacles', detail: `${fmt(sqft)} ft² × 2 VA`, va: gl, sub: true, x: { qty: sqft, qu: 'ft²', rate: 2, ru: 'VA per ft²', conn: gl, basis: 'Dwelling unit load' } });
     lines.push({ ref: '120.52(A)', label: 'Small-appliance circuits', detail: `${sa} × 1,500 VA`, va: sav, sub: true, x: { qty: sa, qu: 'circuits', rate: 1500, ru: 'VA per circuit', conn: sav, basis: 'Minimum of two circuits' } });
     lines.push({ ref: '120.52(B)', label: 'Laundry circuit', detail: `${ld} × 1,500 VA`, va: lav, sub: true, x: { qty: ld, qu: 'circuits', rate: 1500, ru: 'VA per circuit', conn: lav, basis: 'Minimum of one circuit' } });
-    lines.push({ ref: 'Table 120.42', label: 'General lighting demand', detail: `${fmt(grp)} VA: first 3,000 at 100%, next at 35%`, va: glDem, x: { conn: grp, basis: 'First 3,000 VA at 100%, 3,001 to 120,000 VA at 35%, remainder at 25%' } });
+    lines.push({ ref: 'Table 120.45', label: 'General lighting demand', detail: `${fmt(grp)} VA: first 3,000 at 100%, next at 35%`, va: glDem, x: { conn: grp, basis: 'First 3,000 VA at 100%, 3,001 to 120,000 VA at 35%, remainder at 25%' } });
     // 2. Fastened-in-place appliances
     const apps = (s.appliances || []).filter(x => num(x.va));
     const appSum = apps.reduce((t, x) => t + num(x.va), 0);
@@ -494,24 +499,38 @@ const LC = (() => {
     // 8. Other loads at 100%
     (s.other || []).filter(x => num(x.va)).forEach(x => lines.push({ ref: '—', label: x.name || 'Other load', detail: 'At 100%', va: num(x.va), x: { conn: num(x.va), pct: 100, basis: 'At 100%' } }));
     overWarn(s, warn);
+    // 120 V loads, one item per unit, at their Standard-method demand. Each sits on one leg (Annex D, Example D1(b)).
+    const items = [
+      ...apps.filter(a => !is240(a)).map(a => ({ n: a.name || 'Appliance', va: num(a.va) * (four && elig53(a) ? 0.75 : 1), mva: a.motor ? num(a.va) : 0 })),
+      ...(gov ? h.rows120(gov.keys).map(r => ({ n: r.n, va: r.va, mva: r.motor ? r.va : 0 })) : []),
+      ...(s.evse || []).filter(e => (num(e.va) || num(e.setpoint)) && !is240(e, true)).map(e => ({ n: e.name || 'EV charger', va: evseVA(e).va, mva: 0 })),
+      ...(s.other || []).filter(x => num(x.va) && !is240(x)).map(x => ({ n: x.name || 'Other load', va: num(x.va), mva: x.motor ? num(x.va) : 0 }))];
+    const lg = legSplit(items);
+    const m240 = motors.filter(m => !m.v120).reduce((t, m) => Math.max(t, m.va / V), 0);   // 240 V motors load both legs
+    const mLeg = side => Math.max(m240, ...side.filter(i => i.mva).map(i => i.mva / 120)); // largest motor amps on a leg
+    const motorLine = motors.length && motors[0].va ? motors[0].va * 0.25 : 0;
+    const base = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0) - lg.A - lg.B - motorLine;
+    const legA = base / V + lg.A / 120 + 0.25 * mLeg(lg.onA), legB = base / V + lg.B / 120 + 0.25 * mLeg(lg.onB);
+    const pre = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0), heavy = Math.max(legA, legB) * V;
+    if (heavy - pre > 0.5) lines.push({ ref: '120.5 / Annex D', label: 'Heavier leg: 120 V loads on separate legs',
+      detail: `Leg A ${Math.round(legA * 10) / 10} A, Leg B ${Math.round(legB * 10) / 10} A, each with 25% of the largest motor on it; the service is sized on the heavier leg`, va: heavy - pre,
+      x: { conn: heavy - pre, pct: 100, basis: '120 V loads placed largest first on the lighter leg; added so that total ÷ 240 V equals the heavier leg' } });
     const total = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0);
     const res = finish(lines, total, warn, s, [...(ck.notes.some(n => n.includes('27 kW') || n.includes('more than 12')) ? ['Cooking equipment outside Table 120.55'] : []), ...(s.cookCombine && ckList.length > 3 ? ['Note 4 applied to more than three cooking units'] : [])]);
-    // Service neutral (120.61), from the Standard-method demand loads. Only 120 V loads count; 240 V-only loads
-    // (marked or inferred) put nothing on the neutral. Ranges, ovens, cooktops and dryers at 70% of their demand.
-    // EV chargers and HVAC compressors and strips are taken as 240 V. A gas furnace blower (no electric heat) is 120 V.
-    const np = [];
-    np.push({ label: 'General lighting, small-appliance and laundry (Table 120.42 demand)', va: glDem });
-    const a120 = apps.filter(a => !is240(a)); if (a120.length) np.push({ label: `Fastened-in-place appliances on 120 V (${a120.length})`, va: a120.reduce((t, a) => t + num(a.va) * (four && elig53(a) ? 0.75 : 1), 0) });
-    if (ck.va) np.push({ label: 'Cooking at 70% of demand (120.61(B))', va: ck.va * 0.7 });
-    if (drDem) np.push({ label: 'Dryers at 70% of demand (120.61(B))', va: drDem * 0.7 });
-    if (gov && h.air120) np.push({ label: 'Air handler / furnace on 120 V', va: h.air120 });
-    if (motors.length && motors[0].va && motors[0].v120) np.push({ label: '25% of largest motor (120 V): ' + motors[0].n, va: motors[0].va * 0.25 });
-    const ev120 = (s.evse || []).filter(e => (num(e.va) || num(e.setpoint)) && !is240(e, true)); if (ev120.length) np.push({ label: `EV chargers on 120 V (${ev120.length})`, va: ev120.reduce((t, e) => t + evseVA(e).va, 0) });
-    const o120 = (s.other || []).filter(x => num(x.va) && !is240(x)); if (o120.length) np.push({ label: `Other loads on 120 V (${o120.length})`, va: o120.reduce((t, x) => t + num(x.va), 0) });
-    const nva = np.reduce((t, p) => t + p.va, 0), na = nva / V;
+    // Service neutral (120.61), from the Standard-method demand loads. Loads that use both legs and the neutral
+    // (lighting and receptacles; ranges, ovens, cooktops and dryers at 70% of demand, 120.61(B)) divide by 240 V.
+    // 120 V loads sit on one leg each, so the neutral takes the heavier leg's 120 V load ÷ 120 V, plus 25% of the
+    // largest 120 V motor. 240 V-only loads put nothing on the neutral.
+    const nb = [{ label: 'General lighting, small-appliance and laundry (Table 120.45 demand)', va: glDem }];
+    if (ck.va) nb.push({ label: 'Cooking at 70% of demand (120.61(B))', va: ck.va * 0.7 });
+    if (drDem) nb.push({ label: 'Dryers at 70% of demand (120.61(B))', va: drDem * 0.7 });
+    const bal = nb.reduce((t, p) => t + p.va, 0);
+    const m120 = Math.max(0, ...items.filter(i => i.mva).map(i => i.mva));
+    const nA = lg.A + 0.25 * m120, nB = lg.B + 0.25 * m120, heavyN = Math.max(nA, nB);
+    const na = bal / V + heavyN / 120, nva = na * V;
     const nadj = na > 200 ? 200 + (na - 200) * 0.7 : na;
-    // 120 V loads are taken as balanced across the two legs, so neutral amps = 120 V load ÷ 240 V.
-    res.neutral = { va: nva, amps: amps(nadj * V), over200: na > 200, rawAmps: amps(nva), parts: np };
+    res.neutral = { va: nva, bal, leg: heavyN, legA: nA, legB: nB, legA0: lg.A, legB0: lg.B, legAmps: [legA, legB], items: items.length, amps: amps(nadj * V), over200: na > 200, rawAmps: amps(nva),
+      parts: [...nb, ...(items.length ? [{ label: `Heavier leg's 120 V loads (${fmt(heavyN)} VA ÷ 120 V, shown as ${fmt(2 * heavyN)} VA at 240 V)`, va: 2 * heavyN }] : [])] };
     return res;
   }
 
@@ -563,6 +582,7 @@ const LC = (() => {
     (s.evse || []).filter(e => num(e.va) || num(e.setpoint)).forEach(e => { const r = evseVA(e); lines.push({ ref: '120.82(D) / 120.57', label: e.name || 'EV charger', detail: r.how + ' at 100%', va: r.va, x: { qty: r.np, qu: 'VA nameplate', conn: r.va, pct: 100, basis: r.basis } }); });
     overWarn(s, warn);
     const total = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0);
+    legWarn(s0, total, warn);
     // 120.82(A) needs a service or feeder of 100 A or more; a one-family service is never smaller (230.79(C)).
     return finish(lines, total, warn, s);
   }
@@ -618,10 +638,27 @@ const LC = (() => {
     warn.push('Table 120.83 percentages (100% of the first 8 kVA, 40% existing, 80% new EVSE and central resistance heat, 50% other new load) are from summaries of NFPA 70-2026. Check them against the adopted code book.');
     overWarn(s, warn);
     const total = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0);
+    legWarn(s0, total, warn);
     const res = finish(lines, total, warn, s);
     const svc = parseInt(s.existSvc) || 0;
     if (svc) res.existing = res.provisional.length ? { rating: svc, ok: null } : { rating: svc, ok: res.amps <= svc };
     return res;
+  }
+
+  // Place 120 V items on legs A and B, largest first on the lighter leg (as a panel would be balanced).
+  function legSplit(items) {
+    const onA = [], onB = []; let A = 0, B = 0;
+    [...items].sort((x, y) => y.va - x.va).forEach(i => { if (A <= B) { onA.push(i); A += i.va; } else { onB.push(i); B += i.va; } });
+    return { A, B, onA, onB };
+  }
+  // Optional and Existing: Annex D's Optional examples (D2) divide the total by 240 V, so the result is left as
+  // it is, but a warning is given when the heavier leg would need a larger service. The imbalance is the
+  // difference between the legs' 120 V loads at Standard-method demand.
+  function legWarn(s0, total, warn) {
+    const n = standard(s0).neutral, d = Math.abs(n.legA0 - n.legB0);
+    if (d < 1) return;
+    const a = amps(total + d), now = serviceFor(amps(total)), need = serviceFor(a);
+    if (need && now && need > now) warn.push(`120 V loads are unbalanced between the legs (${fmt(n.legA0)} VA and ${fmt(n.legB0)} VA). The heavier leg comes to about ${a} A, which needs a ${need} A service. Spread the 120 V loads across both legs, or size for ${need} A.`);
   }
 
   // A result is provisional when an input is missing or outside what the calculator handles; the UI and the
@@ -695,12 +732,12 @@ const LISTS={
   other:{cols:[['name','text','Load'],['qty','number','Qty'],['va','number','VA each']],motor:true,v240:true,blank:{name:'',qty:1,va:'',motor:false},add:'Add load'}
 };
 HVL.forEach(([key,,,name,add])=>LISTS[key]={cols:[['name','text','Equipment'],['qty','number','Qty'],['va','number','VA each']],blank:{name,qty:1,va:''},add,hv:true});
-LISTS.hvAir.v240=true; // a gas furnace blower is usually 120 V and uses the neutral
+LISTS.hvAir.v240=true; LISTS.hvCool.v240=true; LISTS.hvSpace.v240=true; // untick for 120 V equipment (room A/C, bath heater, gas furnace blower)
 // Columns: the inputs in cfg.cols, then tick boxes (Motor, 240 V, and New in the existing-dwelling method), then remove.
 // Widths come from CSS variables on .rows so phones get narrower columns.
 // Default for the 240 V-only box until the user sets it: EV chargers yes; air handler yes unless the heat is gas
 // (no electric heat), where the furnace blower is 120 V; everything else no unless its name says 240 V.
-const v240Default=key=>key==='evse'?true:key==='hvAir'?S.hvac.heatType!=='none':undefined;
+const v240Default=key=>key==='evse'||key==='hvCool'||key==='hvSpace'?true:key==='hvAir'?S.hvac.heatType!=='none':undefined;
 function renderList(key){
   const cfg=LISTS[key], box=$('list-'+key), arr=S[key], ex=S.method==='existing';
   const checks=[...(cfg.motor?[['motor','Motor']]:[]),...(cfg.v240?[['v240','240 V']]:[]),...(ex?[['isNew','New']]:[])];
@@ -776,7 +813,7 @@ function renderResult(){
     <dl class="meta">
       <dt>Typical conductors</dt><dd>${cond}</dd>
       <dt>Min. GP circuits (120.13)</dt><dd>${S.sqft?`${cc.c15} × 15 A or ${cc.c20} × 20 A (${fmt(cc.va)} VA at 3 VA/ft²)`:'—'}</dd>
-      <dt>Service neutral (120.61)</dt><dd>${nt.amps} A <span class="dt" style="display:inline">(${fmt(nt.va)} VA of 120 V load at Standard-method demand ÷ 240 V, legs assumed balanced${nt.over200?`; ${nt.rawAmps} A before 70% of the part over 200 A`:''})</span></dd>
+      <dt>Service neutral (120.61)</dt><dd>${nt.amps} A <span class="dt" style="display:inline">(${fmt(nt.bal)} VA on both legs ÷ 240 V${nt.items?` + heavier leg's 120 V loads ${fmt(nt.leg)} VA ÷ 120 V`:''}, Standard-method demand${nt.over200?`; ${nt.rawAmps} A before 70% of the part over 200 A`:''})</span></dd>
       ${r.existing?`<dt>Existing service</dt><dd><b>${r.existing.rating} A: ${r.existing.ok==null?'not checked (provisional result)':r.existing.ok?'adequate':'too small'}</b>${r.existing.ok==null?'':` for ${r.amps} A`}</dd>`:''}
     </dl>
     ${r.provisional.length?`<div class="provbox" style="margin-top:12px">Provisional, not ready to use: ${esc(r.provisional.join('; '))}.</div>`:''}
@@ -858,9 +895,9 @@ async function makePDF(btn){
     const notes=[];
     if(m==='optional') notes.push('Values in parentheses are general-load components; they are totaled into the 120.82(B) demand line.');
     else if(m==='existing') notes.push('Values in parentheses are existing and new load components; they are totaled into the Table 120.83 lines.');
-    else notes.push('Values in parentheses are components of the Table 120.42 general lighting demand line.');
+    else notes.push('Values in parentheses are components of the Table 120.45 general lighting demand line.');
     if(r.existing) notes.push(r.existing.ok==null?`Existing service ${r.existing.rating} A: not checked, because the result is provisional.`:`Existing service ${r.existing.rating} A: ${r.existing.ok?'adequate':'too small'} for the calculated ${r.amps} A.`);
-    {const nt=LC.standard(S).neutral; notes.push(`Service neutral (120.61): ${nt.amps} A, from ${fmt(nt.va)} VA of 120 V load at Standard-method demand ÷ 240 V, with 120 V loads assumed balanced across the two legs${nt.over200?`; ${nt.rawAmps} A before taking 70% of the part over 200 A`:''}. Ranges, ovens, cooktops and dryers at 70%; 240 V-only loads excluded. Size for the actual leg loading if the panel is not balanced.`);}
+    {const nt=LC.standard(S).neutral; notes.push(`Service neutral (120.61): ${nt.amps} A at Standard-method demand: ${fmt(nt.bal)} VA of load on both legs ÷ 240 V (ranges, ovens, cooktops and dryers at 70%)${nt.items?`, plus the heavier leg's 120 V loads, ${fmt(nt.leg)} VA ÷ 120 V`:''}${nt.over200?`; ${nt.rawAmps} A before taking 70% of the part over 200 A`:''}. 240 V-only loads excluded. 120 V loads are placed largest first on the lighter leg; check against the actual panel layout.`);}
     r.warn.forEach(w=>notes.push(w));
     if(S.sqft){const cc=LC.circuits(S.sqft); notes.push(`Minimum general-purpose branch circuits (120.13, 3 VA/ft²): ${cc.c15} × 15 A or ${cc.c20} × 20 A.`);}
     notes.push('Calculated per the 2026 NEC as adopted by the Colorado State Electrical Board (effective Aug 1, 2026). Verify against the adopted code and local amendments.');
@@ -922,7 +959,7 @@ function headerRow(ws,row,labels,rightCols){
 const blankIf=v=>(v===''||v==null||(typeof v==='number'&&!isFinite(v)))?null:v;
 const r1=v=>typeof v==='number'?Math.round(v*10)/10:v;
 // How the 120.61 neutral figure was reached, for the workbook notes.
-const NEUTRAL_NOTE=nu=>'Service neutral: Standard-method demand of the loads that use a neutral (120 V loads; ranges and dryers at 70%), divided by 240 V with the two legs assumed balanced'+(nu.over200?`; ${nu.rawAmps} A before 120.61(B)(2) took the part over 200 A at 70%.`:'.')+' Loads marked 240 V are left out.';
+const NEUTRAL_NOTE=nu=>`Service neutral: Standard-method demand. ${LC.fmt(nu.bal)} VA of load on both legs (lighting and receptacles; ranges and dryers at 70%) ÷ 240 V`+(nu.items?`, plus the heavier leg's 120 V loads, ${LC.fmt(nu.leg)} VA ÷ 120 V. 120 V loads are placed largest first on the lighter leg`:'')+(nu.over200?`; ${nu.rawAmps} A before 120.61(B)(2) took the part over 200 A at 70%.`:'.')+' Loads marked 240 V are left out. Service amps are also sized on the heavier leg.';
 function resultsWS(wb,m,logo,S){
   const r=LC[m](S), cc=LC.circuits(S.sqft);
   const ws=wb.addWorksheet(MM[m].sheet,{views:[{state:'frozen',ySplit:14,showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.4,right:0.4,top:0.5,bottom:0.5,header:0.3,footer:0.3}}});
@@ -1120,7 +1157,7 @@ function inputsWS(wb,logo,S){
   const HVNOTE={hvCool:'Cooling (A/C or heat pump)',hvComp:'Heat pump compressor',hvSupp:'Supplemental heat (heat pump)',hvHeat:'Electric furnace / strips or thermal storage',hvAir:'Air handler / furnace. 240 V = No for a 120 V blower (neutral)',hvSpace:'Other electric heat that runs alongside the main heat'};
   const hvRows=[['hvCool',1],['hvComp',h.heatType==='heatpump'],['hvSupp',h.heatType==='heatpump'],['hvHeat',h.heatType==='furnace'||h.heatType==='storage'],['hvSpace',0],['hvAir',1]];
   hvRows.forEach(([k,rel])=>{ const rows=(S[k]||[]).length?S[k]:(rel?[LISTS[k].blank]:[]);
-    rows.forEach(x=>put(k.toLowerCase(),'Heating and cooling',x.name||'',N(x.va),'VA',{qty:Math.max(1,parseInt(x.qty)||1),fmt:VA,units:U_POWER,isNew:x.isNew?'Yes':'No',note:HVNOTE[k],...(k==='hvAir'?{v240:LC.is240(x,h.heatType!=='none')?'Yes':'No'}:{})})); });
+    rows.forEach(x=>put(k.toLowerCase(),'Heating and cooling',x.name||'',N(x.va),'VA',{qty:Math.max(1,parseInt(x.qty)||1),fmt:VA,units:U_POWER,isNew:x.isNew?'Yes':'No',note:HVNOTE[k],...(['hvAir','hvCool','hvSpace'].includes(k)?{v240:LC.is240(x,k==='hvAir'?h.heatType!=='none':true)?'Yes':'No'}:{})})); });
   put('hv.interlock','Heating and cooling','Compressor and supplemental interlocked',h.interlock?'Yes':'No','',{list:['Yes','No'],note:'Heat pump only'});
   band=3; (S.cooking||[]).forEach(x=>put('cooking','Cooking',x.name||'',N(x.kw),'kW',{isNew:x.isNew?'Yes':'No',qty:Math.max(1,parseInt(x.qty)||1),fmt:'#,##0.0##',units:U_KW}));
   band=4; (S.dryers||[]).forEach(x=>put('dryer','Dryer',x.name||'',N(x.va),'VA',{isNew:x.isNew?'Yes':'No',qty:Math.max(1,parseInt(x.qty)||1),fmt:VA,units:U_POWER}));
@@ -1168,7 +1205,7 @@ function parseInputsV2(rows,X,warn=[]){
     else if(list==='appliances') o.appliances.push({name:item,qty:q,va:v,motor:yn(g(rw,'motor')),v240,isNew});
     else if(list==='evse') o.evse.push({name:item,qty:q,va:v,setpoint:convert(g(rw,'sp'),unit,'power',warn,where+' setpoint',LC.is240({name:item,v240},true)?240:120),v240,isNew});
     else if(list==='other') o.other.push({name:item,qty:q,va:v,motor:yn(g(rw,'motor')),v240,isNew});
-    else if(list==='hvAir') o.hvAir.push({name:item,qty:q,va:v,v240,isNew});
+    else if(['hvAir','hvCool','hvSpace'].includes(list)) o[list].push({name:item,qty:q,va:v,v240,isNew});
     else o[list].push({name:item,qty:q,va:v,isNew});
   }
   if(o.sa!==''&&o.sa<2) o.sa=2;
