@@ -1,4 +1,4 @@
-# Handoff: independent review of the Dwelling Load Calc (round 2)
+# Handoff: independent review of the Dwelling Load Calc (rounds 2 and 3)
 
 **For:** another AI reviewer (GPT or similar) checking work done by Claude.
 **Date:** 2026-12-10
@@ -62,6 +62,15 @@ Section 10 has the full calculation engine source. The UI and Excel code is in t
 | 17 | Verify the 2026 values and Colorado's date | **Checked against secondary sources** (Section 7). They agree, but none of them is the NFPA text itself. | |
 | 18 | Test a real Excel export and re-import | **Done** (Section 8). | |
 
+### Round-2 findings (GPT) and what was done, commit after `173080a`
+
+| # | Finding | Disposition |
+|---|---|---|
+| R2-1 | 120.83: heating or cooling was picked by connected VA before the demand factors. With the first 8 kVA already filled, 12 kVA of existing cooling contributes 4.8 kVA, but 10 kVA of new central resistance heat contributes 8 kVA. | **Fixed.** `existing()` now runs the whole Table 120.83 allocation twice, once with each side, and keeps the larger total. The first worksheet line shows both totals. Your case: heating governs, 32,728 VA against 29,528 VA with cooling (a 3,200 VA difference). The earlier test D is unchanged at 40,200 VA. Whether 120.83 treats heating and cooling as noncoincident this way still needs the code text (X2). |
+| R2-2 | Neutral: dividing the total 120 V VA by 240 V assumes the legs are evenly split. A single 1,200 VA load would give 10 A on its leg, not 5 A. | **Assumption now stated, method kept.** This is the usual dwelling practice for the 120 V load as a whole, and the app has no information on which leg each load is on. The results panel, PDF and Excel now say "÷ 240 V, legs assumed balanced", and the PDF adds "Size for the actual leg loading if the panel is not balanced." |
+| R2-3 | The 70% of the part over 200 A shouldn't be applied silently. | **Made visible.** When it applies, the amps before the reduction are shown next to the reduced amps. The calculation is unchanged (250 A → 235 A) until the 2026 wording is confirmed (N3). |
+| R2-4 | Use the actual wiring for HVAC and EVSE. A 120 V furnace blower still counts when cooling runs. | **Blower: already handled.** A gas furnace blower is on the neutral whether heating or cooling governs. **EV: added a 240 V tick box on EV rows, ticked by default.** Unticking it (Level 1, 120 V) puts that charger's 120.57 value on the neutral. Electric air handlers, compressors and strips are still taken as 240 V. |
+
 ---
 
 ## 4. How each method is calculated now
@@ -117,11 +126,11 @@ The neutral is computed inside `standard()` as `res.neutral`. It's shown in all 
 | Dryers (120.54 demand) | **70%** |
 | Gas furnace blower (air handler with electric heat set to "None") | 100% |
 | Other HVAC: compressors, strips, electric air handlers | 0 (assumed 240 V) |
-| EV chargers | 0 (assumed 240 V) |
+| EV chargers | 0 when 240 V is ticked (the default). When unticked (120 V), their 120.57 value at 100%. |
 | 25% of the largest motor | Added only if that motor is on 120 V |
 | Other loads on 120 V | 100% |
 
-Then amps = VA ÷ 240. **Above 200 A, the part over 200 A is taken at 70%** (120.61(B)(2)).
+Then amps = VA ÷ 240. **This assumes the 120 V load is split evenly across the two legs**, and the app now says so wherever the neutral is shown. **Above 200 A, the part over 200 A is taken at 70%** (120.61(B)(2)).
 
 **The 240 V flag:** appliance and other-load rows have a **240 V** tick box. If the user hasn't touched it, it's inferred from the name with this pattern: `240 V | water heater | well pump | pool | hot tub | spa | sauna | baseboard | heat pump | range | oven | cooktop | dryer`.
 
@@ -161,7 +170,7 @@ Example house: 6,290 + (1,200 + 900 + 1,500) × 75% + 70% × 7,930 + 70% × 5,60
   - Existing HVAC on the governing side.
 - **New at 50% (N50):** new floor area × 2 VA, the nameplate of new cooking, dryers, appliances and other loads, and new HVAC other than central resistance heat.
 - **New at 80% (N80):** new EVSE, and new central electric resistance heat. That's the furnace or strips heat list when the heat type is "furnace", or the heat pump supplemental strips.
-- **Heating versus cooling:** compare the connected totals, existing + new. The heating side includes the air handler / furnace, and so does the cooling side. The larger side counts and the other is left out. Each row of the governing side then goes to E, N50 or N80 by its New tick.
+- **Heating versus cooling (changed in round 3):** run the whole Table 120.83 allocation with each side and keep the larger total. The heating side includes the air handler / furnace, and so does the cooling side. The larger side counts and the other is left out. Each row of the governing side then goes to E, N50 or N80 by its New tick.
   - When a heat pump is interlocked, only the compressor or the strips count, whichever has the larger total.
   - Thermal storage and space heaters are not treated as "central", so when new they go to N50.
 - **Filling the first 8 kVA:** existing load first, then N50, then N80. That order gives the largest total (J9).
@@ -244,7 +253,7 @@ All tests ran in headless Chromium against the built page. The CDN libraries wer
 
 ---
 
-## 10. Appendix: calculation engine source (from `index.html`, `main` at `6a48f7f`)
+## 10. Appendix: calculation engine source (from `index.html`, latest commit on `main`)
 
 ```js
 // ---- Load calculation engine: NEC 2026 Article 120, one-family dwelling, 120/240 V single-phase ----
@@ -315,7 +324,7 @@ const LC = (() => {
   const qtyOf = (r, over, label) => { const q = Math.max(1, parseInt(r.qty) || 1); if (q > QMAX && over) over.push(`${label || r.name || 'A row'} (Qty ${q})`); return Math.min(q, QMAX); };
   // 240 V-only loads put nothing on the neutral (120.61). Rows carry v240 once the user ticks or unticks it;
   // until then it is inferred from the name.
-  const is240 = r => r.v240 != null && r.v240 !== '' ? !!r.v240 && r.v240 !== 'false' : /240\s*V|water heater|well pump|pool|hot tub|\bspa\b|sauna|baseboard|heat pump|range|oven|cooktop|dryer/i.test(r.name || '');
+  const is240 = (r, dflt) => r.v240 != null && r.v240 !== '' ? !!r.v240 && r.v240 !== 'false' : dflt != null ? dflt : /240\s*V|water heater|well pump|pool|hot tub|\bspa\b|sauna|baseboard|heat pump|range|oven|cooktop|dryer/i.test(r.name || '');
 
   function hvacParts(s) {
     const h = s.hvac || {}, over = s._over || [];
@@ -440,9 +449,11 @@ const LC = (() => {
     if (drDem) np.push({ label: 'Dryers at 70% of demand (120.61(B))', va: drDem * 0.7 });
     if (hv && h.blower && h.type === 'none') np.push({ label: 'Gas furnace blower (120 V)', va: h.blower });
     if (motors.length && motors[0].va && motors[0].v120) np.push({ label: '25% of largest motor (120 V): ' + motors[0].n, va: motors[0].va * 0.25 });
+    const ev120 = (s.evse || []).filter(e => (num(e.va) || num(e.setpoint)) && !is240(e, true)); if (ev120.length) np.push({ label: `EV chargers on 120 V (${ev120.length})`, va: ev120.reduce((t, e) => t + evseVA(e).va, 0) });
     const o120 = (s.other || []).filter(x => num(x.va) && !is240(x)); if (o120.length) np.push({ label: `Other loads on 120 V (${o120.length})`, va: o120.reduce((t, x) => t + num(x.va), 0) });
     const nva = np.reduce((t, p) => t + p.va, 0), na = nva / V;
     const nadj = na > 200 ? 200 + (na - 200) * 0.7 : na;
+    // 120 V loads are taken as balanced across the two legs, so neutral amps = 120 V load ÷ 240 V.
     res.neutral = { va: nva, amps: amps(nadj * V), over200: na > 200, rawAmps: amps(nva), parts: np };
     return res;
   }
@@ -534,14 +545,22 @@ const LC = (() => {
     };
     const sx = side(false), sn = side(true);
     const heatAll = sx.heat50 + sx.heat80 + sn.heat50 + sn.heat80 + sx.air + sn.air, coolAll = sx.cool + sn.cool + sx.air + sn.air;
-    const useHeat = heatAll >= coolAll, hname = useHeat ? 'heating' : 'cooling';
+    const sum = a => a.reduce((t, x) => t + x.va, 0);
+    // Demand for given existing / new-50% / new-80% totals: first 8 kVA (existing first), then 40 / 50 / 80%.
+    const demand = (e, n5, n8) => { let room = 8000; const e100 = Math.min(e, room); room -= e100; const n5in = Math.min(n5, room); room -= n5in; const n8in = Math.min(n8, room);
+      return { e100, n5in, n8in, total: e100 + n5in + n8in + (e - e100) * 0.4 + (n5 - n5in) * 0.5 + (n8 - n8in) * 0.8 }; };
+    // Heating and cooling are noncoincident: try each side with the rest of the load and keep the larger result,
+    // since a new 80% load can outweigh a larger existing load taken at 40%.
+    const eB = sum(E), n5B = sum(N50), n8B = sum(N80);
+    const heatD = demand(eB + sx.heat50 + sx.heat80 + sx.air, n5B + sn.heat50 + sn.air, n8B + sn.heat80).total;
+    const coolD = demand(eB + sx.cool + sx.air, n5B + sn.cool + sn.air, n8B).total;
+    const useHeat = (heatAll || coolAll) ? heatD >= coolD : true, hname = useHeat ? 'heating' : 'cooling';
     if (useHeat) { add(E, 'Existing heating, with air handler / furnace', sx.heat50 + sx.heat80 + sx.air, '120.83'); add(N50, 'New heating other than central resistance heat, with air handler / furnace', sn.heat50 + sn.air, '120.83'); add(N80, 'New central electric resistance heat', sn.heat80, '120.83'); }
     else { add(E, 'Existing cooling, with air handler / furnace', sx.cool + sx.air, '120.83'); add(N50, 'New cooling, with air handler / furnace', sn.cool + sn.air, '120.83'); }
-    const sum = a => a.reduce((t, x) => t + x.va, 0);
     const e = sum(E), n5 = sum(N50), n8 = sum(N80);
     [[E, 'Existing load'], [N50, 'New load at 50%'], [N80, 'New load at 80%']].forEach(([arr, head]) => arr.forEach(x => lines.push({ ref: x.ref, label: x.label, detail: head, va: x.va, sub: true, x: { conn: x.va, basis: head } })));
     let room = 8000; const e100 = Math.min(e, room); room -= e100; const n5in = Math.min(n5, room); room -= n5in; const n8in = Math.min(n8, room);
-    lines.push({ ref: 'Table 120.83', label: 'First 8 kVA of existing and new load at 100%', detail: `${fmt(e100 + n5in + n8in)} VA` + (heatAll || coolAll ? ` (${hname} governs: heating ${fmt(heatAll)} VA, cooling ${fmt(coolAll)} VA)` : ''), va: e100 + n5in + n8in, x: { conn: e100 + n5in + n8in, pct: 100, basis: 'Filled with existing load first' } });
+    lines.push({ ref: 'Table 120.83', label: 'First 8 kVA of existing and new load at 100%', detail: `${fmt(e100 + n5in + n8in)} VA` + (heatAll || coolAll ? ` (${hname} governs, larger result: with heating ${fmt(heatD)} VA, with cooling ${fmt(coolD)} VA)` : ''), va: e100 + n5in + n8in, x: { conn: e100 + n5in + n8in, pct: 100, basis: 'Filled with existing load first' } });
     if (e > e100) lines.push({ ref: 'Table 120.83', label: 'Remainder of existing load at 40%', detail: `${fmt(e - e100)} VA × 40%`, va: (e - e100) * 0.4, x: { conn: e - e100, pct: 40, basis: 'Existing load' } });
     if (n5 > n5in) lines.push({ ref: 'Table 120.83', label: 'Other new load at 50%', detail: `${fmt(n5 - n5in)} VA × 50%`, va: (n5 - n5in) * 0.5, x: { conn: n5 - n5in, pct: 50, basis: 'New load other than EVSE and central resistance heat' } });
     if (n8 > n8in) lines.push({ ref: 'Table 120.83', label: 'New EV chargers and central electric resistance heat at 80%', detail: `${fmt(n8 - n8in)} VA × 80%`, va: (n8 - n8in) * 0.8, x: { conn: n8 - n8in, pct: 80, basis: 'New EVSE and new central electric resistance space heating' } });
