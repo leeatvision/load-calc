@@ -37,7 +37,7 @@ Section 10 has the full calculation engine source. The UI and Excel code is in t
 | `660f59b` | Round-0 compliance fixes: the 120.53 500 VA threshold, the dryer warning, the laundry warning. |
 | `6a48f7f` | **Round 2**: round-1 fixes, the neutral (120.61) and the existing-dwelling method (120.83). |
 | `11e0694` | **Round 3**: 120.83 side choice by result, neutral assumptions shown, EV 240 V flag. |
-| (branch `claude/relaxed-newton-qqsoqx`) | **Round 4**: HVAC operating modes, explicit wiring for the neutral, EV load-management confirmation, provisional results, export fixes. Merged to `main` once the user approves. |
+| `0ba868b` | **Round 4**: HVAC operating modes, explicit wiring for the neutral, EV load-management confirmation, provisional results, export fixes. |
 
 ---
 
@@ -288,7 +288,7 @@ All tests ran in headless Chromium against the built page. The CDN libraries wer
 
 ---
 
-## 10. Appendix: calculation engine source (from `index.html`, round-4 branch)
+## 10. Appendix: calculation engine source (from `index.html`, commit `0ba868b` on `main`)
 
 ```js
 // ---- Load calculation engine: NEC 2026 Article 120, one-family dwelling, 120/240 V single-phase ----
