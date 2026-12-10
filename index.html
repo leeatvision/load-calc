@@ -373,6 +373,7 @@ const LC = (() => {
     const s = prep(s0);
     const lines = [], warn = [];
     const sqft = num(s.sqft), sa = Math.max(2, parseInt(s.sa) || 0), ld = Math.max(0, parseInt(s.laundry) || 0);
+    if (ld < 1) warn.push('No laundry circuit entered. A one-family dwelling needs at least one 20 A laundry circuit (210.11(C)(2)), counted at 1,500 VA (120.52(B)).');
     // 1. General lighting group
     const gl = sqft * 2, sav = sa * 1500, lav = ld * 1500, grp = gl + sav + lav;
     const glDem = Math.min(grp, 3000) + Math.max(0, Math.min(grp, 120000) - 3000) * 0.35 + Math.max(0, grp - 120000) * 0.25;
@@ -383,14 +384,22 @@ const LC = (() => {
     // 2. Fastened-in-place appliances
     const apps = (s.appliances || []).filter(x => num(x.va));
     const appSum = apps.reduce((t, x) => t + num(x.va), 0);
-    const appDem = apps.length >= 4 ? appSum * 0.75 : appSum;
-    if (apps.length) lines.push({ ref: '120.53', label: 'Fastened-in-place appliances', detail: `${apps.length} appliance(s), ${fmt(appSum)} VA${apps.length >= 4 ? ' × 75%' : ' at 100% (fewer than 4)'}`, va: appDem, x: { qty: apps.length, qu: 'appliances', conn: appSum, pct: apps.length >= 4 ? 75 : 100, basis: apps.length >= 4 ? '75% when four or more' : '100% when fewer than four' }, parts: apps.map(a => ({ label: a.name || 'Appliance', conn: num(a.va), basis: a.motor ? 'Motor' : '' })) });
+    // 120.53: the 75% factor applies to four or more appliances rated 500 W (¼ hp) or more. Smaller ones neither
+    // count toward the four nor get the 75%; they stay at 100%.
+    const big = apps.filter(x => num(x.va) >= 500), bigSum = big.reduce((t, x) => t + num(x.va), 0);
+    const four = big.length >= 4, appDem = four ? bigSum * 0.75 + (appSum - bigSum) : appSum;
+    const smallN = apps.length - big.length;
+    if (apps.length) lines.push({ ref: '120.53', label: 'Fastened-in-place appliances',
+      detail: four ? `${big.length} appliance(s) of 500 VA or more, ${fmt(bigSum)} VA × 75%` + (smallN ? `; ${smallN} under 500 VA, ${fmt(appSum - bigSum)} VA at 100%` : '')
+        : `${apps.length} appliance(s), ${fmt(appSum)} VA at 100% (fewer than four of 500 VA or more)`,
+      va: appDem, x: { qty: apps.length, qu: 'appliances', conn: appSum, pct: appSum ? Math.round(appDem / appSum * 1000) / 10 : 100, basis: four ? '75% of the four or more rated 500 VA (¼ hp) or more' + (smallN ? '; smaller ones at 100%' : '') : '100% when fewer than four rated 500 VA (¼ hp) or more' },
+      parts: apps.map(a => ({ label: a.name || 'Appliance', conn: num(a.va), pct: four && num(a.va) >= 500 ? 75 : 100, basis: (a.motor ? 'Motor' : '') + (num(a.va) < 500 ? (a.motor ? '; ' : '') + 'Under 500 VA: not counted toward the four, at 100%' : '') })) });
     // 3. Dryers
     const dr = (s.dryers || []).filter(x => num(x.va));
     if (dr.length) {
       const dv = dr.reduce((t, x) => t + Math.max(5000, num(x.va)), 0);
       lines.push({ ref: '120.54', label: 'Clothes dryer' + (dr.length > 1 ? 's' : ''), detail: dr.map(x => num(x.va) < 5000 ? `${fmt(num(x.va))} → 5,000 VA min` : `${fmt(num(x.va))} VA`).join(', '), va: dv, x: { qty: dr.length, qu: 'dryers', conn: dv, pct: 100, basis: 'Larger of 5,000 VA or nameplate, each' }, parts: dr.map(d => ({ label: d.name || 'Dryer', qty: num(d.va), qu: 'VA nameplate', conn: Math.max(5000, num(d.va)), basis: num(d.va) < 5000 ? '5,000 VA minimum applies' : 'Nameplate' })) });
-      if (dr.length > 2) warn.push('More than two dryers: Table 120.54 demand factors may reduce this. Counted at 100% here.');
+      if (dr.length > 4) warn.push('Five or more dryers: Table 120.54 demand factors may reduce this. Counted at 100% here.');
     }
     // 4. Cooking
     const ck = cooking(s.cooking || [], s.cookCombine);
@@ -435,6 +444,7 @@ const LC = (() => {
     const s = prep(s0);
     const lines = [], warn = [];
     const sqft = num(s.sqft), sa = Math.max(2, parseInt(s.sa) || 0), ld = Math.max(0, parseInt(s.laundry) || 0);
+    if (ld < 1) warn.push('No laundry circuit entered. A one-family dwelling needs at least one 20 A laundry circuit (210.11(C)(2)), counted at 1,500 VA (120.52(B)).');
     const gl = sqft * 2, sav = (sa + ld) * 1500;
     lines.push({ ref: '120.82(B)(1)', label: 'General lighting and receptacles', detail: `${fmt(sqft)} ft² × 2 VA`, va: gl, sub: true, x: { qty: sqft, qu: 'ft²', rate: 2, ru: 'VA per ft²', conn: gl, basis: 'Dwelling unit load' } });
     lines.push({ ref: '120.82(B)(2)', label: 'Small-appliance and laundry circuits', detail: `${sa + ld} × 1,500 VA`, va: sav, sub: true, x: { qty: sa + ld, qu: 'circuits', rate: 1500, ru: 'VA per circuit', conn: sav, basis: '' } });
@@ -574,7 +584,7 @@ function renderHVAC(){
 function renderMethodText(){
   const opt=S.method==='optional';
   $('dryerHint').textContent=opt?'Nameplate VA, added to the general load.':'Counted at the larger of 5,000 VA or nameplate.';
-  $('appHint').textContent=opt?'Water heater, dishwasher, disposal, built-in microwave, well or pool pump, hot tub. Nameplate VA, added to the general load. Leave out HVAC equipment.':'Water heater, dishwasher, disposal, built-in microwave, well or pool pump, hot tub. Four or more are taken at 75%. Tick Motor so the largest motor gets its 25% (120.50). Leave out HVAC equipment.';
+  $('appHint').textContent=opt?'Water heater, dishwasher, disposal, built-in microwave, well or pool pump, hot tub. Nameplate VA, added to the general load. Leave out HVAC equipment.':'Water heater, dishwasher, disposal, built-in microwave, well or pool pump, hot tub. Four or more rated 500 VA or more are taken at 75%; smaller ones stay at 100%. Tick Motor so the largest motor gets its 25% (120.50). Leave out HVAC equipment.';
   $('hvacRef').textContent=opt?'120.82(C)':'120.51 · 120.60';
   $('hvacHint').textContent=opt?'The largest of the 120.82(C) options is used. Central heat counts at 65%, heat pump supplemental at 65%, four or more separately controlled heaters at 40%. Air handler / furnace VA is added at 100%. Add a row for each unit, or use Qty for identical units.':'Heating and cooling are noncoincident, so only the larger is used. Air handler / furnace VA is added to both sides. Add a row for each unit, or use Qty for identical units.';
   $('otherRef').textContent=opt?'120.82(B)(3)':'at 100%';
