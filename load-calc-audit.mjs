@@ -1,0 +1,133 @@
+// Run with: node load-calc-audit.mjs path/to/index.html
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+const html = readFileSync(process.argv[2], 'utf8');
+function between(start, end) {
+  const first = html.indexOf(start);
+  const last = html.indexOf(end, first);
+  if (first < 0 || last < 0) throw new Error('Calculator source layout changed');
+  return html.slice(first, last);
+}
+const source = between('const LC =', '\n(function(){')
+  + between('const JOB_FIELDS', 'let S=null')
+  + 'let S=null;\n'
+  + between('const HEAT=', 'function readBuf')
+  + '\n({LC, example, parseInputsV2, IN_HDR})';
+const { LC, example, parseInputsV2, IN_HDR } = runInNewContext(source);
+
+const dwelling = { sqft: 2000, laundry: 1 };
+const applianceDemand = result => result.lines.find(row => row.ref === '120.53').va;
+const hvac = result => result.lines.find(row => row.ref === '120.51 / 120.60').va;
+let failed = 0, checks = 0;
+function check(label, actual, expected) {
+  checks++;
+  if (actual === expected) return;
+  failed++;
+  console.log(`FAIL ${label} | got ${actual} | expected ${expected}`);
+}
+
+const demo = example();
+check('example Standard service', LC.standard(demo).service, 250);
+check('example Optional VA', LC.optional(demo).total, 45100);
+check('example Existing VA', LC.existing(demo).total, 31512);
+const cool = { va: 2400, v240: false };
+check('Standard evaluates heavier leg in all modes', LC.standard({
+  ...dwelling, hvac: { heatType: 'furnace' }, hvHeat: [{ va: 5000 }],
+  hvCool: [cool], other: [{ va: 13575, v240: true }],
+}).service, 110);
+check('Neutral can peak in a different mode', LC.standard({
+  ...dwelling, hvac: { heatType: 'furnace' }, hvHeat: [{ va: 8000 }], hvCool: [cool],
+}).neutral.amps, 46);
+check('Existing catches a split-leg overload in its selected mode', LC.existing({
+  ...dwelling, existSvc: 100,
+  other: [{ va: 36850, v240: true }, { va: 2400, v240: false }, { va: 100, v240: true, isNew: true }],
+}).existing.ok, false);
+const otherMode = LC.existing({
+  ...dwelling, existSvc: 100, hvac: { heatType: 'none' },
+  hvCool: [{ va: 11000, v240: true }],
+  hvSpace: [{ va: 5000, v240: false, isNew: true, leg: 'A' }],
+  other: [{ va: 28250, v240: true }],
+});
+check('Existing evaluates heavier leg in a different mode', otherMode.existing.ok, false);
+check('Existing recognizes new equipment in an omitted mode',
+  otherMode.warn.some(w => w.startsWith('No loads are marked New')), false);
+check('Standard retains smaller 240 V motor for opposite leg', LC.standard({
+  ...dwelling, hvac: { heatType: 'none' },
+  hvCool: [{ va: 3000, v240: false, leg: 'A' }, { va: 2400, v240: true }],
+  other: [{ va: 3600, v240: false, leg: 'B' }, { va: 11550, v240: true }],
+}).service, 125);
+const unresolvedInterlocks = LC.standard({
+  ...dwelling, hvac: { heatType: 'heatpump', interlock: true },
+  hvComp: [{ va: 6000 }, { va: 1000 }], hvSupp: [{ va: 1000 }, { va: 10000 }],
+});
+check('Untethered interlocks cannot silently discard coincident load', hvac(unresolvedInterlocks), 18000);
+check('Untethered interlocks require review', unresolvedInterlocks.provisional.some(reason =>
+  /interlocks need a system-by-system review/.test(reason)), true);
+check('120 V primary space heat contributes to neutral', LC.standard({
+  ...dwelling, hvac: { heatType: 'space', heat: 2400, units: 1, spaceV240: false, spaceLeg: 'A' },
+}).neutral.amps, 41);
+check('Invalid floor-area subset is provisional', LC.existing({
+  ...dwelling, newSqft: 2500, existSvc: 100,
+}).provisional.length > 0, true);
+check('Invalid new-circuit count is provisional', LC.existing({
+  ...dwelling, newSa: 9, existSvc: 100,
+}).provisional.length > 0, true);
+check('Named negative load is provisional', LC.standard({
+  ...dwelling, other: [{ name: 'Shop load', va: -900 }],
+}).provisional.length > 0, true);
+check('Standard quantity cap is provisional', LC.standard({
+  ...dwelling, other: [{ va: 100, qty: 201, v240: true }],
+}).provisional.length > 0, true);
+check('Standard cooking table overflow is provisional', LC.standard({
+  ...dwelling, cooking: [{ kw: 12, qty: 13 }],
+}).provisional.length > 0, true);
+check('Unconfirmed fastened appliances stay at full load', applianceDemand(LC.standard({
+  ...dwelling, appliances: [{ va: 600, qty: 4, v240: true }],
+})), 2400);
+
+const row = fields => IN_HDR.map(key => fields[key] ?? '');
+const heatType = row({ ID: 'hv.heatType', Value: 'Heat pump' });
+const blower = row({ ID: 'hvair', Section: 'Heating and cooling', Item: 'Fan', Qty: 1, Value: 5, Unit: 'A' });
+for (const rows of [[heatType, blower], [blower, heatType]]) {
+  check('Excel blower converts at heat-type voltage', parseInputsV2([IN_HDR, ...rows], null).hvAir[0].va, 1200);
+}
+const ev = row({ ID: 'ev', Section: 'EV charger', Item: 'Level 1', Value: 12, Unit: 'A', '240 V (Yes/No)': 'No' });
+check('Excel Level 1 EV amperes convert at 120 V', parseInputsV2([IN_HDR, ev], null).evse[0].va, 1440);
+const unknownUnit = row({ ID: 'other', Section: 'Other load', Item: 'Shop', Value: 4.8, Unit: 'kilovolt-amperes' });
+const warnings = [];
+const parsed = parseInputsV2([IN_HDR, unknownUnit], null, warnings);
+check('Unsupported spreadsheet unit is rejected or provisional',
+  !parsed.other.length || LC.standard({ ...parsed, ...dwelling }).provisional.length > 0, true);
+
+const invalidCombine = LC.standard({
+  ...dwelling, cookCombine: true, cooking: [{ name: 'Range', kw: 9, qty: 2 }],
+});
+check('Note 4 requires qualifying equipment instead of reducing two separate ranges',
+  invalidCombine.provisional.length > 0 || invalidCombine.lines.find(row => row.ref === 'Table 120.55').va === 11000, true);
+const setpointOnly = LC.standard({
+  ...dwelling, evse: [{ name: 'Installed EVSE', setpoint: 3000 }],
+});
+check('EVSE with missing usable rating cannot disappear into a final result',
+  setpointOnly.provisional.length > 0 || setpointOnly.lines.some(row => row.ref === '120.57'), true);
+const unknownVoltage = row({
+  ID: 'ev', Section: 'EV charger', Item: '240 V charger',
+  Value: 48, Unit: 'A', '240 V (Yes/No)': 'Yess',
+});
+const voltageJob = parseInputsV2([IN_HDR, unknownVoltage], null);
+check('Invalid voltage flag cannot silently turn 48 A at 240 V into 5,760 VA',
+  !voltageJob.evse.length || voltageJob.evse[0].va === 11520
+    || LC.standard({ ...voltageJob, ...dwelling }).provisional.length > 0, true);
+
+for (const method of ['standard', 'optional', 'existing']) {
+  for (const sqft of [500, 1499, 1500, 1501, 2000, 3250, 7000]) {
+    for (const va of [1, 499, 500, 1499, 1500, 23999, 24000]) {
+      const job = { sqft, laundry: 1, other: [{ va, v240: true }] };
+      const more = { ...job, other: [{ va: va + 1, v240: true }] };
+      check(`${method}: adding 1 VA to a coincident 240 V load never lowers demand (${sqft} ft², ${va} VA)`,
+        LC[method](more).total + 1e-8 >= LC[method](job).total, true);
+    }
+  }
+}
+console.log(`${checks - failed}/${checks} passed, ${failed} failed`);
+process.exitCode = failed ? 1 : 0;
