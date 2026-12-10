@@ -288,6 +288,29 @@ All tests ran in headless Chromium against the built page. The CDN libraries wer
 
 ---
 
+## 9a. External cross-check against published examples (after round 4)
+
+Claude ran published worked examples through the current engine. Page fetches were blocked from Claude's sandbox, so the reference figures come from search-result extracts of the sources listed, not from the NFPA text.
+
+| Example | Reference | This calculator | Result |
+|---|---|---|---|
+| Annex D **D1(a)**, Standard: 1,500 ft², 12 kW range, 5.5 kW dryer | 2023 printed 78 A (3 VA/ft²); 2026 printed **75 A** (thepowerestimator.com's verification table) | 18,075 VA, **75 A**, 100 A service. Neutral 14,025 VA = 58 A (same method as the 2023 printed 61 A at 3 VA/ft²) | ✓ |
+| Annex D **D2(a)**, Optional, heating larger: 1,500 ft², range 12 kW, water heater 2.5 kW, dishwasher 1.2 kW, dryer 5 kW, 9 kW heat in 5 rooms, 1.38 kVA room A/C | 2023 printed 21,480 VA / 89.5 A. The 2026 rules give 16,080 + 40% × 9,000 = 19,680 | 19,680 VA, 82 A | ✓ (2026 printed figure not found) |
+| Annex D **D2(c)**, Optional, heat pump: 2,000 ft², range 12 kW, water heater 4.5 kW, dishwasher 1.2 kW, dryer 5 kW, 5,760 VA heat pump + 15 kW strips | 2023 printed 34,790 VA / 145 A; 2026 **32,790 VA / 137 A / 150 A** | 32,790 VA, 137 A, 150 A | ✓ exact |
+| 120.83, all existing, 29,600 VA connected (tsaielectro.com) | 8,000 + 40% × 21,600 = **16,640 VA** | 16,640 VA | ✓ |
+| Table 120.83 percentages and fill order | Several sources: 8 kVA at 100%, existing 40%, new EVSE and central resistance heat 80%, other new 50%. The 8 kVA is filled with existing load first, then new load at the lowest percentage first. | Same (J9) | ✓ |
+| Annex D **D1(b)**, Standard: D1(a) + 6 A 240 V and 12 A 120 V room A/C, 8 A disposer, 10 A dishwasher | NEC places each 120 V load on a line and sizes on the heavier line: 2023 printed 99 / 84 (neutral) / **104 A → 110 A service** | 23,475 VA ÷ 240 = **98 A → 100 A**, because it assumes the 120 V load is split evenly | **Differs.** See below. |
+
+**Where we differ from the published examples:**
+1. **Unbalanced 120 V loads (D1(b)).** Annex D puts each 120 V appliance on a specific line, and the service is sized on the heavier line. The calculator divides the total VA by 240 V. With large 120 V loads on one leg, it can pick a service one size smaller than the Annex D approach would. It doesn't record which leg a load is on.
+2. **120.57 EVSE value.** Some 2026 summaries read 120.57 as "nameplate, or 7,200 VA where the nameplate is unknown". The calculator uses the larger of the two (J2). That only matters for chargers below 30 A, and it errs high.
+3. **125% on EVSE.** Most 2026 summaries say 120.5(E) removes the 125% continuous-load factor from load calculations. The calculator doesn't apply it. At least one online calculator (sparkshift.app) still adds 125% for EVSE, so its results run higher.
+4. **Power control systems (Annex D Example D15, 120.7).** In D15(a), a 29,040 VA / 121 A dwelling on a 100 A service adds a 50 A charger behind a monitoring PCS set to 80 A, and gets 17,040 VA / 71 A. The calculator has no model of a whole-service PCS, only per-charger setpoints (J8).
+
+Sources: thepowerestimator.com (methodology page and "one house run both ways"), tsaielectro.com (120.83 and 120.84), jcrproductions.com (Annex D examples), flylib.com (2005 Annex D D2(a), (b), (c) text), forums.mikeholt.com (D1(b) threads), kopperfield.com, sparkshift.app, voltagelab.com, keentelengineering.com, ecmag.com (D15 and PCS articles; extracts only).
+
+---
+
 ## 10. Appendix: calculation engine source (from `index.html`, commit `0ba868b` on `main`)
 
 ```js
