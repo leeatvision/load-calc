@@ -4,7 +4,7 @@
 **Date:** 2026-12-11
 **Repo:** `leeatvision/load-calc`. Everything is merged to `main` and deployed to GitHub Pages.
 **App file:** `index.html`, a single page holding both the calculation engine and the UI. `scripts/build.mjs` fills in brand placeholders and writes `_site/`.
-**Round 1:** your first review produced the findings listed in Section 3. Rounds 2 and 3 added the service neutral and the existing-dwelling method. **Round 4 (this update)** answers your round-3 findings; see the round-3 table at the end of Section 3. **Round 5** answers your review of `bf17fb3`; see the round-5 table at the end of Section 3. **Round 6** is GPT's own closeout of its consolidated audit of `6f89623` (GPT wrote the code; Claude applied it, reviewed it and fixed two problems); see the round-6 table at the end of Section 3, `CLOSEOUT-review.md`, and the regression suite `load-calc-audit.mjs` in the repo. **Round 7** (Claude, at the user's request): several electric heat sources in one house instead of one heat type, and a phone layout fix; see the round-7 table at the end of Section 3. Sections 4 to 9 and the appendix are updated to the current code. **Code edition: everything is calculated per NFPA 70-2026 (NEC 2026), Article 120.**
+**Round 1:** your first review produced the findings listed in Section 3. Rounds 2 and 3 added the service neutral and the existing-dwelling method. **Round 4** answers your round-3 findings; see the round-3 table at the end of Section 3. **Round 5** answers your review of `bf17fb3`; see the round-5 table at the end of Section 3. **Round 6** is GPT's own closeout of its consolidated audit of `6f89623` (GPT wrote the code; Claude applied it, reviewed it and fixed two problems); see the round-6 table at the end of Section 3, `CLOSEOUT-review.md`, and the regression suite `load-calc-audit.mjs` in the repo. **Round 7** (Claude, at the user's request): several electric heat sources in one house instead of one heat type, and a phone layout fix; see the round-7 table at the end of Section 3. Sections 4 to 9 and the appendix are updated to the current code. **Code edition: everything is calculated per NFPA 70-2026 (NEC 2026), Article 120.**
 
 ---
 
@@ -42,6 +42,8 @@ Section 10 has the full calculation engine source. The UI and Excel code is in t
 | `6f89623` | **Round 5**: mode chosen after the leg check, neutral max across modes, existing leg adequacy, Excel heat type first, 120.53 confirmation, leg assignments, new small-appliance circuits. |
 | `e98382a` | **Round 6 (GPT)**: closeout of the consolidated audit; adds `load-calc-audit.mjs` (172 checks) and `CLOSEOUT-review.md`. |
 | `20a84da` | Round 6 follow-up (Claude): spreadsheet warnings clear when the entry is corrected; older Note 4 ticks are kept. |
+| `559629b` | Handoff for round 6. |
+| `224c8e3` | **Round 7** (Claude): several electric heat sources per house; phone list layout fix. |
 
 ---
 
@@ -118,7 +120,7 @@ GPT's audit found 11 failures out of 170 checks. GPT wrote the fixes (commit `e9
 | R6-4 | Several heat pumps under one interlock tick could drop real coincident load (J7). | **Fixed (GPT).** When more than one compressor or strip unit is entered with the interlock ticked, the interlock is ignored (compressor + strips both count) and the result is provisional: "Multi-unit heat-pump interlocks need a system-by-system review". |
 | R6-5 | Invalid inputs were accepted silently: new area above total area, new circuits above total, negative or non-numeric ratings, Qty 0 or fractional, EV with only a setpoint and no EMS box. | **Fixed (GPT).** `inputProblems()` makes each of these provisional with a reason. |
 | R6-6 | Note 4 could combine two separate ranges. | **Fixed (GPT).** The box now reads "Confirm one cooktop and one or two wall ovens share a branch circuit in the same room (Note 4)" and sets `cookVerified`. Note 4 applies only when confirmed; fewer than 2 or more than 3 units → provisional. Editing, adding or removing a cooking item un-ticks it. Same pattern for 120.53: editing appliances un-ticks `rated53`. New Excel row `dw.cookVerified`. |
-| R6-7 | Primary space heat had no voltage or leg, so 120 V space heaters never reached the neutral. | **Fixed (GPT).** New "Space heaters are 240 V only" tick (default ticked) and "120 V space-heater leg" (Auto / A / B); Excel rows `hv.spaceV240`, `hv.spaceLeg`. Several 120 V heaters entered as one total → provisional. Test: one 2,400 VA 120 V heater on A → neutral 41 A. |
+| R6-7 | Primary space heat had no voltage or leg, so 120 V space heaters never reached the neutral. | **Superseded in round 7 (R7-2):** space heaters are now a list with 240 V and Leg per row. GPT's original fix: **Fixed (GPT).** New "Space heaters are 240 V only" tick (default ticked) and "120 V space-heater leg" (Auto / A / B); Excel rows `hv.spaceV240`, `hv.spaceLeg`. Several 120 V heaters entered as one total → provisional. Test: one 2,400 VA 120 V heater on A → neutral 41 A. |
 | R6-8 | Spreadsheet: bad numbers, unknown units, bad 240 V or Leg values and bad quantities were read with a guess and no flag. | **Fixed (GPT); clearing fixed by Claude.** Each becomes an import warning and makes the result provisional. GPT stored them in one job-wide list that never cleared, so the result stayed provisional after the user corrected the entry. **Claude** tied each warning to its row (`importIssue`) or field (`importIssues[field]`); editing that entry clears it. Skipped heating and cooling rows clear on any heating and cooling edit. |
 | R6-9 | Older saves with Note 4 ticked. | **Claude.** After R6-6, those opened unticked and provisional. Saves and spreadsheets without `cookVerified` that had Note 4 ticked now count as confirmed. A new spreadsheet with the confirmation set to No stays unconfirmed. |
 | R6-10 | Phone tabs overflowed at 390 px. | **Fixed (GPT).** Tabs wrap; checked by screenshot. |
@@ -135,6 +137,7 @@ GPT's audit found 11 failures out of 170 checks. GPT wrote the fixes (commit `e9
 | R7-6 | **Old jobs, PDFs and spreadsheets convert automatically** (`LC.normHeat`, used by the engine and the load path). | heatType → the matching tick; storage rows move from `hvHeat` to `hvStore`; space-heater total T with N units → one row, Qty N × T/N VA, with its 240 V, leg and New; an old "Other electric heat" list ticks Space heaters. GPT's audit inputs (which use `heatType`) go through the same conversion. Old spreadsheets keep the old 240 V default for a blank air-handler voltage. |
 | R7-7 | **Air handler 240 V default:** 240 V when a heat pump, furnace or storage is ticked; 120 V otherwise (gas furnace blower, or space heaters only). | Before, "space heaters" as the heat type also defaulted it to 240 V. |
 | R7-8 | **Excel:** `hv.heatType`, `hv.heat`, `hv.units`, `hv.heatNew`, `hv.spaceV240`, `hv.spaceLeg` rows are replaced by four Yes/No rows `hv.src.heatpump`, `hv.src.furnace`, `hv.src.storage`, `hv.src.space`, and a new list ID `hvstore`. | The old rows are still read. |
+| R7-10 | **The separate "Other electric heat" section is gone.** | Its loads (baseboard, wall, bath heaters running with the main heat) are space heaters: tick Space heaters with the other sources. Year-round heat such as heat tape, snow-melt mats, sauna, pool or spa heaters is not space heating; enter it under Other loads, where it always counts at 100% and isn't dropped when cooling governs. |
 | R7-9 | **Phone list layout.** | On phones the × sat in a 36 px column but was 40 px wide, so every row ran 4 px past the card and the × was clipped. Lists with many columns (EV charger on the Existing tab) squeezed the nameplate box to nothing. Now: the × sits on the name line; value columns share the second line equally; header labels are bottom-aligned, start where the input text starts, and tick-box labels are centred on one line; number spinners are hidden in lists; gaps tighten under 380 px. Measured at 320, 360, 375, 390 and 430 px: no overflow, every label within 6 px of its box's centre. |
 
 ---
@@ -148,8 +151,7 @@ GPT's audit found 11 failures out of 170 checks. GPT wrote the fixes (commit `e9
 3. **Dryers (120.54):** each at the larger of 5,000 VA or nameplate, then the **Table 120.54** factor for the count.
 4. **Cooking (Table 120.55):** units of 1¾ kW or less at nameplate. Over 1¾ kW to under 3½ kW uses Column A, 3½ to 8¾ kW uses Column B (Note 3), and over 8¾ kW uses Column C with Notes 1 and 2. Note 4 applies only when the user confirms one cooktop and one or two wall ovens on one branch circuit in the same room (R6-6); outside 2–3 units the result is provisional.
 5. **Heating versus cooling (120.51, 120.60), by operating mode:**
-   - Heating modes: furnace / strips; thermal storage; space heaters; heat pump compressor + supplemental. When the heat pump is **interlocked**, compressor-only and supplemental-only are two separate modes, unless more than one compressor or strip unit is entered: then both count and the result is provisional (R6-4).
-   - **Several sources (round 7):** every ticked source (heat pump, furnace / strips, thermal storage, space heaters) runs together in each heating mode.
+   - **Heating (round 7):** every ticked heat source (heat pump compressor + supplemental, furnace / strips, thermal storage, space heaters) runs together in one heating mode. When the heat pump is **interlocked**, there are two heating modes instead, compressor-only and supplemental-only, each with the other ticked sources. With more than one compressor or strip unit, the interlock is ignored, both count and the result is provisional (R6-4).
    - Cooling mode: the cooling rows.
    - The **air handler / furnace is added to every mode**, and is its own mode when nothing else exists (gas furnace blower).
    - **Which mode governs (round 5):** each mode is run through the whole result: its VA, 25% of the largest motor, and the per-leg loading (step 9). The mode with the highest heavier-leg current governs; ties go to the higher (mode VA + 25% motor) score, then to the earlier mode.
@@ -182,7 +184,7 @@ GPT's audit found 11 failures out of 170 checks. GPT wrote the fixes (commit `e9
 - **Service:** at least 100 A (230.79(C)). Standard sizes run from 100 A to 600 A.
 - **Conductors:** Table 310.12 (83%, 75 °C).
 - **Warnings shared by all methods (`commonWarn`, `overWarn`):** laundry entered as 0, setpoints ignored without the load-management box, setpoint above nameplate, Qty over 200.
-- **Provisional (`finish()`, `inputProblems()`):** blank living area, Qty over 200, cooking outside Table 120.55, Note 4 unconfirmed or outside 2–3 units, over 600 A, invalid inputs (R6-5), multi-unit interlock (R6-4), several 120 V space heaters as one total (R6-7), uncorrected spreadsheet warnings (R6-8), Optional heavier leg needing a larger service (R6-3). A provisional result is labeled as such everywhere and skips the existing-service check.
+- **Provisional (`finish()`, `inputProblems()`):** blank living area, Qty over 200, cooking outside Table 120.55, Note 4 unconfirmed or outside 2–3 units, over 600 A, invalid inputs (R6-5), multi-unit interlock (R6-4), uncorrected spreadsheet warnings (R6-8), Optional heavier leg needing a larger service (R6-3). A provisional result is labeled as such everywhere and skips the existing-service check.
 
 ---
 
@@ -205,7 +207,7 @@ The neutral is computed inside `standard()` as `res.neutral`. It's shown in all 
 
 **Changed after round 4:** the loads that use both legs (lighting and receptacles, plus ranges and dryers at 70%) are divided by 240 V. 120 V loads are placed on legs as in Section 4.1 step 9. The neutral takes the heavier leg's 120 V load ÷ 120 V. Each leg includes 25% of the largest 120 V motor on that leg (round 5). It's the maximum over all HVAC modes, which need not be the mode that governs the service (round 5). **Above 200 A, the part over 200 A is taken at 70%** (120.61(B)(2)). Cooling and other-heat rows now have a 240 V box too, ticked by default, so a 120 V room A/C or bath heater can be marked.
 
-**The 240 V flag:** appliance, other-load, EV and air handler rows have a **240 V** tick box. Defaults when untouched: EV ticked; air handler ticked unless the heat type is None; appliances and other loads unticked unless the name contains "240 V". (Round 4 removed the old name match on water heater, pool, spa and so on.) Picking a catalogue item resets the box to its default.
+**The 240 V flag:** appliance, other-load, EV and air handler rows have a **240 V** tick box. Defaults when untouched: EV ticked; air handler ticked when a heat pump, furnace or thermal storage is ticked, else unticked (gas furnace blower, or space heaters only; R7-7); space heaters and cooling ticked; appliances and other loads unticked unless the name contains "240 V". (Round 4 removed the old name match on water heater, pool, spa and so on.) Picking a catalogue item resets the box to its default.
 
 Example house: (6,290 + 70% × 7,930 + 70% × 5,600) ÷ 240 = 65.7 A, plus the heavier leg's 120 V loads (dishwasher 900 and disposal 675 at 75%, with the microwave's 1,125 on the other leg), 1,575 + 25% × 900 = 1,800 VA ÷ 120 = 15 A, giving **81 A**. The water heater row is explicitly 240 V and left out.
 
@@ -242,11 +244,11 @@ Example house: (6,290 + 70% × 7,930 + 70% × 5,600) ÷ 240 = 65.7 A, plus the h
   - Existing EVSE, at the larger of nameplate or 7,200 VA (or the setpoint).
   - Existing HVAC on the governing side.
 - **New at 50% (N50):** new floor area × 2 VA, the nameplate of new cooking, dryers, appliances and other loads, and new HVAC other than central resistance heat.
-- **New at 80% (N80):** new EVSE, and new central electric resistance heat. That's the furnace or strips heat list when the heat type is "furnace", or the heat pump supplemental strips.
+- **New at 80% (N80):** new EVSE, and new central electric resistance heat. That's the central furnace / strips list and the heat pump supplemental strips.
 - **Heating versus cooling (changed in rounds 3 and 4):** run the whole Table 120.83 allocation once per operating mode (Section 4.1; an interlocked heat pump gives two heating modes) and keep the largest total. The heating side includes the air handler / furnace, and so does the cooling side. The larger side counts and the other is left out. Each row of the governing side then goes to E, N50 or N80 by its New tick.
   - When a heat pump is interlocked, only the compressor or the strips count, whichever mode gives the larger total after the percentages.
-  - New other electric heat (`hvSpace`) goes to N50; it isn't central.
-  - Thermal storage and space heaters are not treated as "central", so when new they go to N50.
+  - New thermal storage (`hvStore`) and new space heaters (`hvSpace`) are not treated as "central", so they go to N50.
+  - With several ticked heat sources, each row goes to its own group: e.g. a new furnace to N80 and new storage to N50 in the same mode.
 - **Filling the first 8 kVA:** existing load first, then N50, then N80. That order gives the largest total (J9).
 - **Warnings:** a warning appears when nothing is marked New, and the "percentages from summaries, verify" warning always shows.
 
