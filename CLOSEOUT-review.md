@@ -15,6 +15,12 @@ This change follows the Round 5 handoff at `6f89623`.
 - `node scripts/build.mjs` passed using the repository's default branding.
 - In Chromium at 390 px, actual PDF and Excel exports both reimported with matching results, floor area, and 120 V space-heater leg assignment. The page fit the viewport.
 
+## Follow-up fixes after review
+
+- Spreadsheet warnings are now tied to the row or field they came from (`importIssue` on a list row, `importIssues[field]` for fixed fields). Correcting that entry in the form clears the warning and the provisional mark. Before, a warning stayed until Clear all or a new import. Warnings about skipped heating and cooling rows clear on any heating or cooling edit.
+- Saves and spreadsheets from before the Note 4 confirmation, where Note 4 was ticked, count as confirmed (`cookVerified` set on load). A spreadsheet with the new confirmation row set to No stays unconfirmed. Editing cooking after confirming still asks for confirmation again.
+- Checked in the browser: a bad value, a bad living area, an unrecognized unit and a skipped heating and cooling row are each provisional until corrected. Editing a different row does not clear a warning. A clean import is final. Annex D, 120.83 and PowerEstimator cross-checks and the Excel and PDF round trips are unchanged. The audit suite passes 172 of 172.
+
 ## Code-book verification pending
 
 Verify the published NFPA 70-2026 provisions for §120.83 demand factors and allocation, §120.61 neutral treatment, and §120.57 EVSE nameplate treatment. The regression suite verifies the stated calculation rules and assumptions. Whole-service power control and system-by-system interlocks require separate review.

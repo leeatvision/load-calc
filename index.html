@@ -730,7 +730,10 @@ const LC = (() => {
   // A result is provisional when an input is missing or outside what the calculator handles; the UI and the
   // exports mark it so it is not taken as final.
   function inputProblems(s) {
-    const reasons = [...(s.importProblems || []), ...(s._inputProblems || [])];
+    const LIST_KEYS = ['cooking', 'dryers', 'appliances', 'other', 'evse', 'hvCool', 'hvComp', 'hvSupp', 'hvHeat', 'hvAir', 'hvSpace'];
+    // Spreadsheet warnings stay until the entry they came from is corrected in the form (the UI then removes them).
+    const reasons = [...(s.importProblems || []), ...Object.values(s.importIssues || {}),
+      ...LIST_KEYS.flatMap(k => (s[k] || []).filter(r => r && r.importIssue).map(r => r.importIssue)), ...(s._inputProblems || [])];
     const entered = value => value != null && value !== '';
     const invalid = value => entered(value) && (!Number.isFinite(Number(value)) || Number(value) < 0);
     const badCount = value => invalid(value) || (entered(value) && !Number.isInteger(Number(value)));
@@ -738,7 +741,7 @@ const LC = (() => {
     if ([s.sa, s.laundry, s.newSa, s.existSvc].some(badCount)) reasons.push('Use whole numbers for circuit counts and existing service rating');
     if (num(s.newSqft) > num(s.sqft)) reasons.push('New floor area exceeds total floor area');
     if (num(s.newSa) > Math.max(2, num(s.sa)) + Math.max(1, num(s.laundry))) reasons.push('New circuit count exceeds total circuit count');
-    for (const key of ['cooking', 'dryers', 'appliances', 'other', 'evse', 'hvCool', 'hvComp', 'hvSupp', 'hvHeat', 'hvAir', 'hvSpace']) {
+    for (const key of LIST_KEYS) {
       for (const row of s[key] || []) {
         if ([row.va, row.kw, row.setpoint].some(invalid) || badCount(row.qty) || (entered(row.qty) && Number(row.qty) === 0)) {
           reasons.push(`Check the rating and quantity for ${row.name || key}`);
@@ -792,9 +795,14 @@ function migrateHV(o){
     const v=h[f], q=Math.max(1,parseInt(h[f+'Qty'])||1);
     if(!o[key].some(r=>+r.va)&&v!==''&&v!=null&&+v&&!(f==='heat'&&h.heatType==='space')) o[key]=[]; // only blank rows: replace them
     if(!o[key].length&&v!==''&&v!=null&&+v&&!(f==='heat'&&h.heatType==='space')) o[key].push({name:f==='heat'&&h.heatType==='storage'?'Thermal storage':name,qty:q,va:v});
+    // A spreadsheet warning on an old single HVAC field moves to the row made from it, or to the HVAC section.
+    const iss=o.importIssues&&o.importIssues['hvac.'+f];
+    if(f&&iss&&!(f==='heat'&&h.heatType==='space')){ delete o.importIssues['hvac.'+f]; const r=o[key].find(r=>+r.va); if(r) r.importIssue=iss; else (o.importProblems=o.importProblems||[]).push(iss); }
     if(f!=='heat'||h.heatType!=='space') delete h[f];
     delete h[f+'Qty'];
   });
+  // Saves and spreadsheets from before the Note 4 confirmation: a ticked Note 4 box counts as confirmed.
+  if(o.cookCombine===true&&o.cookVerified===undefined) o.cookVerified=true;
   return o;
 }
 let S=null; let isExample=true;
@@ -916,8 +924,16 @@ function renderResult(){
   $('mbar').innerHTML=`<span>${MM[m].short}: ${r.amps} A → ${r.service||'—'} A service</span><button type="button" class="mlink" data-jump="result">Worksheet</button>`;
 }
 function touched(){ if(isExample){isExample=false;} save(); }
+// A spreadsheet warning clears once the entry it came from is edited. Warnings about skipped heating and
+// cooling rows clear on any heating or cooling edit.
+function clearImport(at){
+  if(at.list){ const r=S[at.list]&&S[at.list][at.i]; if(r) delete r.importIssue; }
+  if(at.field&&S.importIssues) delete S.importIssues[at.field];
+  if((at.list&&at.list.startsWith('hv'))||(at.field&&at.field.startsWith('hvac.'))) S.importProblems=[];
+}
 document.addEventListener('input',e=>{
   const t=e.target, d=t.dataset;
+  clearImport(d.l?{list:d.l,i:+d.i}:d.hv?{field:'hvac.'+d.hv}:d.job?{field:'job.'+d.job}:{field:t.id});
   if(d.l){S[d.l][+d.i][d.k]=t.type==='checkbox'?t.checked:t.value;
     if(d.l==='appliances' && ['name','va','qty','motor'].includes(d.k)){ S.rated53=false; $('rated53').checked=false; }
     if(d.l==='cooking'){ S.cookVerified=false; $('cookCombine').checked=false; } if(d.k==='v240'&&document.getElementById(d.l+'-'+d.i+'-leg')) renderList(d.l);}
@@ -937,7 +953,7 @@ document.addEventListener('click',e=>{
   if(b.hasAttribute('data-cleardate')){ const d=$('job-date'); d.value=''; S.job.date=''; touched(); renderResult(); return; }
   if(b.dataset.m){S.method=b.dataset.m; save(); if(view!=='calc') setView('calc'); renderAll(); return;}
   if(b.dataset.switch){S.method=b.dataset.switch; save(); renderAll(); window.scrollTo({top:0,behavior:'smooth'}); return;}
-  if(b.dataset.addl){ if(b.dataset.addl==='appliances'){ S.rated53=false; $('rated53').checked=false; } if(b.dataset.addl==='cooking'){ S.cookVerified=false; $('cookCombine').checked=false; } S[b.dataset.addl].push({...LISTS[b.dataset.addl].blank}); touched(); renderList(b.dataset.addl); renderResult(); const ins=$('list-'+b.dataset.addl).querySelectorAll('input[type=text]'); ins[ins.length-1]?.focus(); return;}
+  if(b.dataset.addl){ if(b.dataset.addl.startsWith('hv')) clearImport({field:'hvac.'}); if(b.dataset.addl==='appliances'){ S.rated53=false; $('rated53').checked=false; } if(b.dataset.addl==='cooking'){ S.cookVerified=false; $('cookCombine').checked=false; } S[b.dataset.addl].push({...LISTS[b.dataset.addl].blank}); touched(); renderList(b.dataset.addl); renderResult(); const ins=$('list-'+b.dataset.addl).querySelectorAll('input[type=text]'); ins[ins.length-1]?.focus(); return;}
   if(b.dataset.rm){ if(b.dataset.rm==='appliances'){ S.rated53=false; $('rated53').checked=false; } if(b.dataset.rm==='cooking'){ S.cookVerified=false; $('cookCombine').checked=false; } S[b.dataset.rm].splice(+b.dataset.i,1); touched(); renderList(b.dataset.rm); renderResult(); return;}
   if(b.id==='exBtn'){if(b.dataset.armed){delete b.dataset.armed; b.textContent='Load NEC example'; const m=S.method; const job=S.job; S=example(); S.method=m; S.job=job; isExample=true; save(); renderAll();} else {b.dataset.armed='1'; b.textContent='Tap to confirm'; setTimeout(()=>{if(b.isConnected){delete b.dataset.armed; b.textContent='Load NEC example';}},3000);} return;}
   if(b.id==='clrBtn'){if(b.dataset.armed){delete b.dataset.armed; b.textContent='Clear all'; S=blank(); isExample=false; save(); renderAll(); $('status').textContent='Cleared. Enter the new job.';} else {b.dataset.armed='1'; b.textContent='Tap to confirm'; setTimeout(()=>{if(b.isConnected){delete b.dataset.armed; b.textContent='Clear all';}},3000);} return;}
@@ -1285,12 +1301,14 @@ function parseInputsV2(rows,X,warn=[]){
   for(let i=hi+1;i<rows.length;i++){ const rw=rows[i]; if(!rw) continue;
     const idv=String(g(rw,'id')??'').trim(), it=norm(g(rw,'item'));
     if(idv==='hv.heatType'||(!FIX[idv]&&secOf(g(rw,'sec'))==='hv'&&it.startsWith('electricheattype'))){ const v=String(g(rw,'val')).toLowerCase(); o.hvac.heatType=/pump/.test(v)?'heatpump':/furnace|strip|central/.test(v)?'furnace':/space|baseboard|separate/.test(v)?'space':/storage|thermal/.test(v)?'storage':'none'; } }
-  for(let i=hi+1;i<rows.length;i++){
-    const rw=rows[i]; if(!rw||rw.every(x=>String(x??'').trim()==='')) continue;
+  // Each warning is tied to the row or field it came from, so correcting that entry in the form clears it.
+  const general=[]; o.importIssues={};
+  const readRow=i=>{
+    const rw=rows[i]; if(!rw||rw.every(x=>String(x??'').trim()==='')) return null;
     let id=String(g(rw,'id')??'').trim(); const sec=secOf(g(rw,'sec')); const item=String(g(rw,'item')??'').trim();
     if(!FIX[id]&&!LIST_ID[id]){ id=''; if(sec==='job'||sec==='dw'||sec==='hv'){ const m=BYLABEL[sec], n=norm(item); const k=Object.keys(m).find(k=>n.startsWith(k)); if(k) id=m[k]; } else if(sec==='ev'&&norm(item).startsWith('setpointsenforced')) id='ev.ems'; else if(sec) id=sec; }
     const val=g(rw,'val'), unit=g(rw,'unit'), where='Row '+(i+1)+(item?' ('+item+')':'');
-    if(!id){ if(sec==='hv'&&(item||String(val??'').trim())) warn.push(where+': heating and cooling row not recognized, skipped. Copy an existing row of the same kind so its ID comes along'); continue; }
+    if(!id){ if(sec==='hv'&&(item||String(val??'').trim())) warn.push(where+': heating and cooling row not recognized, skipped. Copy an existing row of the same kind so its ID comes along'); return null; }
     if(FIX[id]){ const [grp,key,kind]=FIX[id]; const tgt=grp?o[grp]:o; let v;
       if(kind==='text') v=String(val??'').trim();
       else if(kind==='date'){ v=val; if(typeof v==='number'&&X){ const d=X.SSF.parse_date_code(v); v=d?`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`:''; } else { const m=String(v??'').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); v=m?`${m[3].length===2?'20'+m[3]:m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`:String(v??'').trim(); } }
@@ -1301,7 +1319,7 @@ function parseInputsV2(rows,X,warn=[]){
       else v=convert(val,unit,kind,warn,where);
       tgt[key]=v;
       if(grp==='hvac'&&['cool','hpComp','hpSupp','heat','blower'].includes(key)&&C.qty>=0&&g(rw,'qty')!=='') o.hvac[key+'Qty']=Math.max(1,parseInt(numOrBlank(g(rw,'qty')))||1);
-      continue; }
+      return {field:grp?grp+'.'+key:key}; }
     const list=LIST_ID[id], kind=id==='cooking'?'kw':'power';
     const lv=String(g(rw,'leg')??'').trim().toUpperCase(), leg=lv==='A'||lv==='B'?lv:undefined;
     const rawQty=numOrBlank(g(rw,'qty'));
@@ -1311,16 +1329,21 @@ function parseInputsV2(rows,X,warn=[]){
     if(v2 && !/^(yes|no|y|n|true|false|1|0)$/i.test(v2)) warn.push(where+': invalid 240 V value; use Yes or No');
     if(lv && !['A','B','AUTO'].includes(lv)) warn.push(where+': invalid leg; use A, B or Auto');
     const dflt=list==='evse'?true:list==='hvAir'?o.hvac.heatType!=='none':['appliances','other'].includes(list)?undefined:true;
-    const v=convert(val,unit,kind,warn,where,LC.is240({name:item,v240},dflt)?240:120); if(v===''&&!item) continue;
-    if(list==='cooking') o.cooking.push({name:item,qty:q,kw:v,isNew});
-    else if(list==='appliances') o.appliances.push({name:item,qty:q,va:v,motor:yn(g(rw,'motor')),v240,leg,isNew});
-    else if(list==='evse') o.evse.push({name:item,qty:q,va:v,setpoint:convert(g(rw,'sp'),unit,'power',warn,where+' setpoint',LC.is240({name:item,v240},true)?240:120),v240,leg,isNew});
-    else if(list==='other') o.other.push({name:item,qty:q,va:v,motor:yn(g(rw,'motor')),v240,leg,isNew});
-    else if(['hvAir','hvCool','hvSpace'].includes(list)) o[list].push({name:item,qty:q,va:v,v240,leg,isNew});
-    else o[list].push({name:item,qty:q,va:v,isNew});
-  }
+    const v=convert(val,unit,kind,warn,where,LC.is240({name:item,v240},dflt)?240:120); if(v===''&&!item) return null;
+    let r;
+    if(list==='cooking') r={name:item,qty:q,kw:v,isNew};
+    else if(list==='appliances') r={name:item,qty:q,va:v,motor:yn(g(rw,'motor')),v240,leg,isNew};
+    else if(list==='evse') r={name:item,qty:q,va:v,setpoint:convert(g(rw,'sp'),unit,'power',warn,where+' setpoint',LC.is240({name:item,v240},true)?240:120),v240,leg,isNew};
+    else if(list==='other') r={name:item,qty:q,va:v,motor:yn(g(rw,'motor')),v240,leg,isNew};
+    else if(['hvAir','hvCool','hvSpace'].includes(list)) r={name:item,qty:q,va:v,v240,leg,isNew};
+    else r={name:item,qty:q,va:v,isNew};
+    o[list].push(r); return {row:r};
+  };
+  for(let i=hi+1;i<rows.length;i++){ const w0=warn.length, t=readRow(i), iss=warn.slice(w0).join('; ');
+    if(!iss) continue;
+    if(t&&t.row) t.row.importIssue=iss; else if(t&&t.field) o.importIssues[t.field]=iss; else general.push(iss); }
   if(o.sa!==''&&o.sa<2 && o.sa>=0) o.sa=2;
-  o.importProblems = [...warn];
+  o.importProblems = general;
   return o;
 }
 function parseInputs(rows,X){
@@ -1453,6 +1476,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!pick.hidden) clos
 window.addEventListener('resize',()=>{ if(pickFor&&pickFor.inp.isConnected) openPick(pickFor.inp); else closePick(); });
 function applyItem(key,i,x){
   const row=S[key][i]; if(!row) return;
+  clearImport({list:key,i});
   if(key==='appliances'){S.rated53=false; $('rated53').checked=false;}
   if(key==='cooking'){S.cookVerified=false; $('cookCombine').checked=false;}
   row.name=x.name;
