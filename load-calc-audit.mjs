@@ -203,6 +203,28 @@ check('Standard notes the Auto-leg assumption', LC.standard({ ...dwelling, other
 check('Standard notes the heating/cooling assumption', LC.standard({ ...dwelling, hvac: { heatSrc: { furnace: true } }, hvHeat: [{ va: 5000 }], hvCool: [{ va: 3000 }] }).warn.some(w => /^Assumption: heating and cooling/.test(w)), true);
 check('Shared PCS is flagged for review', LC.standard({ ...dwelling, evEms: true, evse: [{ name: 'EV', va: 11520, setpoint: 7680 }] }).warn.some(w => /not modeled/.test(w)), true);
 
+// Annex D Example D2(b), NFPA 70-2026: Optional method, cooling larger than heating
+const d2b = { sqft: 1500, sa: 2, laundry: 1, cookCombine: false,
+  cooking: [{ name: 'Wall oven', kw: 4 }, { name: 'Wall oven', kw: 4 }, { name: 'Cooktop', kw: 5.1 }],
+  dryers: [{ name: 'Dryer', va: 5000 }],
+  appliances: [{ name: 'Water heater', va: 4500, v240: true }, { name: 'Dishwasher', va: 1200 }],
+  hvac: { heatSrc: { space: true } }, hvSpace: [{ name: 'Bath heater', qty: 1, va: 1540 }],
+  hvCool: [{ name: 'Room A/C', qty: 6, va: 1680 }], hvAir: [] };
+const d2bO = LC.optional(d2b);
+check('D2(b) general connected load 31,300 VA', d2bO.lines.filter(l => l.sub).reduce((t, l) => t + l.va, 0), 31300);
+check('D2(b) general demand 17,320 VA', d2bO.lines.find(l => l.ref === '120.82(B)').va, 17320);
+check('D2(b) cooling governs at 10,080 VA', d2bO.lines.find(l => l.ref === '120.82(C)').va, 10080);
+check('D2(b) total 27,400 VA', d2bO.total, 27400);
+check('D2(b) 114 A', d2bO.amps, 114);
+check('D2(b) not provisional', d2bO.provisional.length, 0);
+// Neutral, logged apart from the service result. Printed: 14,315 VA / 60 A. The balanced part matches the printed
+// figures (4,575 + 70% x 7,205 cooking + 70% x 5,000 dryer = 13,118.5; printed rounds the cooking to 5,040). The
+// printed example then adds the 1,200 VA dishwasher divided by 240 V; the calculator puts a 120 V load on one leg
+// (divided by 120 V), giving 65 A. Marked 240 V, the dishwasher drops off the neutral: 55 A.
+const d2bN = LC.standard(d2b).neutral;
+check('D2(b) neutral balanced part 13,118.5 VA (printed 14,315 less the 1,200 VA dishwasher, 3.5 VA rounding)', d2bN.bal, 13118.5);
+check('D2(b) neutral with the dishwasher on one 120 V leg (calculator method)', d2bN.amps, 65);
+
 for (const method of ['standard', 'optional', 'existing']) {
   for (const sqft of [500, 1499, 1500, 1501, 2000, 3250, 7000]) {
     for (const va of [1, 499, 500, 1499, 1500, 23999, 24000]) {

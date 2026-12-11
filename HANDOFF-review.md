@@ -167,7 +167,7 @@ ChatGPT read the 2026 text for each item in Section 7a and gave a ruling. What c
 | C11 120.61 | Keep the per-leg maximum. Unknown legs make permit use provisional. Keep 81 A as the printed D1(b) benchmark; the printed example combines allowances across legs. | Neutral method unchanged (78 A on D1(b), recorded below). **Existing tab with an existing service rating entered:** any 120 V load left on Auto makes the result provisional ("Set the actual panel leg…"), so adequacy isn't reported from a guessed layout. Standard and Optional print the assumption "120 V loads without a set leg are placed by the calculator…". |
 | C12 120.7, D15 | Controlled loads only: substitute the setting. With mixed monitoring, use the minimum operating current. The 80% cap applies to the monitored OCPD. Mark shared or whole-service cases for manual review. | Unchanged model: per-charger setpoints with the listed-system tick. The tick and hint now say "for that charger". The old advice to enter several chargers as one row with a shared setpoint is removed. When setpoints are used, a printed note says shared or whole-service systems aren't modeled and need separate review. |
 | Exports | Make the unresolved HVAC and neutral assumptions visible. | The assumption notes above are ordinary warnings, so they print on the PDF and in the Excel results sheets. |
-| Tests | — | `load-calc-audit.mjs` now has **219 checks**: 186 before plus 33 for round 8. One older check now sets its 120 V load on leg A, because Auto legs on an existing-service check are now provisional. |
+| Tests | — | `load-calc-audit.mjs` now has **227 checks**: 186 before, 33 for round 8, and 8 for Annex D2(b). One older check now sets its 120 V load on leg A, because Auto legs on an existing-service check are now provisional. |
 
 
 ---
@@ -388,8 +388,8 @@ All tests ran in headless Chromium against the built page. The CDN libraries wer
 | Mixed house (all four ticked, 120 V heaters on leg B) → real Excel and PDF → re-import | Identical results in all three methods; ticks, rows, legs kept | ✓ |
 | Old spreadsheet with "Separately controlled space heaters", total and unit count | Converted; Space heaters ticked; fan 5 A at 240 V = 1,200 VA as before | ✓ |
 | Phone lists at 320 / 360 / 375 / 390 / 430 px, Standard and Existing, all heat sources ticked | No overflow; labels aligned | ✓ |
-| **Round 8** `load-calc-audit.mjs` | 219 checks (EV fallback, dryer table, unknown dryer, cooking mix, per-appliance 120.53, Excel 500 W column, Optional space-heat grouping and mixed provisional, Existing connected selection, Auto legs, printed assumptions) | ✓ 219/219 |
-| Annex D D1(a), D1(b), D2(a), D2(c); tsaielectro 120.83 (16,640 / 22,400 / 24,640); PowerEstimator (Standard 44,540 / 44,240 all 240 V; Optional 33,035); example house | Unchanged | ✓ |
+| **Round 8** `load-calc-audit.mjs` | 227 checks (Annex D2(b), EV fallback, dryer table, unknown dryer, cooking mix, per-appliance 120.53, Excel 500 W column, Optional space-heat grouping and mixed provisional, Existing connected selection, Auto legs, printed assumptions) | ✓ 227/227 |
+| Annex D D1(a), D1(b), D2(a), D2(b), D2(c); tsaielectro 120.83 (16,640 / 22,400 / 24,640); PowerEstimator (Standard 44,540 / 44,240 all 240 V; Optional 33,035); example house | Unchanged | ✓ |
 | Per-appliance 500 W+ tick in the browser | Standard shows the column, Optional doesn't; unticking one of four → 100%; global box gone; Excel export → import keeps the ticks; old save with the global Yes converts (a 100 VA fan stays unticked) | ✓ |
 | Excel and PDF round trips, import warnings, Note 6 old saves, mixed heat sources, round-7 closeout cases | Unchanged | ✓ |
 | Existing 100 A service, 120 V loads on Auto (round-5 leg case) | Now provisional ("not checked") instead of "too small"; with legs set, as before | ✓ (intended, C11) |
@@ -444,9 +444,13 @@ Claude ran published worked examples through the current engine. Page fetches we
 | D1(a) | 18,075 VA → 75 A; neutral 14,025 VA → 58 A | 18,075 VA, 75 A; neutral 14,025 VA, 58 A ✓ |
 | D1(b) | Line A 96 A, neutral 81 A, Line B 101 A, 110 A service | 96.3 A / 101.3 A, 110 A ✓; neutral 78 A (difference 1 below) |
 | D2(a) | 19,680 VA → 82 A; neutral 14,175 VA → 59 A | 19,680 VA, 82 A ✓. The printed neutral takes the dryer at 4,000 VA × 70%, though the example's dryer is 5 kW. Recorded only; the dryer rule wasn't changed for it. |
-| D2(b) | 27,400 VA → 114 A; neutral 14,315 VA → 60 A | Not run (the example's full inputs weren't transcribed) |
+| D2(b) | 27,400 VA → 114 A; neutral 14,315 VA → 60 A | **27,400 VA, 114 A ✓** (connected 31,300 → demand 17,320; cooling 6 × 1,680 = 10,080 governs; the 1,540 VA bath heater is omitted). Neutral logged separately below. |
 | D2(c) | 32,790 VA → 137 A, 150 A | 32,790 VA, 137 A, 150 A ✓ |
 | D15(a)–(d) | Before the PCS: 29,040 VA / 121 A. After: (a) 17,040 / 71 A, (b) 23,760 / 99 A, (c) 17,040 / 71 A, (d) 19,200 / 80 A | Not modeled (whole-service PCS, J8, C12) |
+
+**D2(b) inputs used** (audit checks): 1,500 ft²; 2 small-appliance and 1 laundry circuit; two 4 kW wall ovens and a 5.1 kW cooktop, Note 6 combine off; water heater 4,500 VA (240 V); dishwasher 1,200 VA (voltage and leg not given, left at 120 V Auto); dryer 5,000 VA; six 7 A 240 V room A/C units (1,680 VA each); one 1,540 VA bathroom heater.
+
+**D2(b) neutral, kept apart from the service result:** printed 14,315 VA / 60 A. The calculator's balanced part is 4,575 + 70% × 7,205 (cooking, Column B, 3 units at 55%) + 70% × 5,000 (dryer) = **13,118.5 VA**. That matches the printed figure less the dishwasher, within 3.5 VA (the printed example rounds the cooking to 5,040). The printed example then adds the 1,200 VA dishwasher divided by 240 V, giving 14,315 / 60 A. The calculator puts a 120 V load on one leg (divided by 120 V) and gets **65 A**; marked 240 V, the dishwasher leaves the neutral and the result is **55 A**. This is the same per-leg vs ÷ 240 difference as D2(a) and D1(b) (C11; the per-leg maximum is kept).
 
 **Where we still differ from the published examples:**
 1. **D1(b) neutral: 78 A here, 81 A printed** (kept; ruled in round 8, C11). The printed neutral column adds the 120 V A/C (12 A, Line A), the disposer (8 A, Line B) and 25% of the A/C (3 A). Those loads are on opposite legs. Since round 5, the calculator takes the heavier leg's 120 V load with 25% of the largest 120 V motor on that leg: dishwasher 10 + disposer 8 + 25% × 8 = 20 A. Annex D Example D2(a), however, divides its 120 V dishwasher by 240 V (62 A printed). The calculator gives 67 A there, which is higher. So Annex D isn't consistent on this point. Please rule on it.
