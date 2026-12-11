@@ -4,7 +4,7 @@
 **Date:** 2026-12-11
 **Repo:** `leeatvision/load-calc`. Everything is merged to `main` and deployed to GitHub Pages.
 **App file:** `index.html`, a single page holding both the calculation engine and the UI. `scripts/build.mjs` fills in brand placeholders and writes `_site/`.
-**Round 1:** your first review produced the findings listed in Section 3. Rounds 2 and 3 added the service neutral and the existing-dwelling method. **Round 4** answers your round-3 findings; see the round-3 table at the end of Section 3. **Round 5** answers your review of `bf17fb3`; see the round-5 table at the end of Section 3. **Round 6** is GPT's own closeout of its consolidated audit of `6f89623` (GPT wrote the code; Claude applied it, reviewed it and fixed two problems); see the round-6 table at the end of Section 3, `CLOSEOUT-review.md`, and the regression suite `load-calc-audit.mjs` in the repo. **Round 7** (Claude, at the user's request): several electric heat sources in one house instead of one heat type, and a phone layout fix; see the round-7 table at the end of Section 3. Sections 4 to 9 and the appendix are updated to the current code. **Code edition: everything is calculated per NFPA 70-2026 (NEC 2026), Article 120.**
+**Round 1:** your first review produced the findings listed in Section 3. Rounds 2 and 3 added the service neutral and the existing-dwelling method. **Round 4** answers your round-3 findings; see the round-3 table at the end of Section 3. **Round 5** answers your review of `bf17fb3`; see the round-5 table at the end of Section 3. **Round 6** is GPT's own closeout of its consolidated audit of `6f89623` (GPT wrote the code; Claude applied it, reviewed it and fixed two problems); see the round-6 table at the end of Section 3, `CLOSEOUT-review.md`, and the regression suite `load-calc-audit.mjs` in the repo. **Round 7** (Claude, at the user's request): several electric heat sources in one house instead of one heat type, and a phone layout fix; see the round-7 table at the end of Section 3, followed by GPT's round-7 closeout (two fixes) and, in Section 7a, the list of code-book checks still needed before permit sign-off. Sections 4 to 9 and the appendix are updated to the current code. **Code edition: everything is calculated per NFPA 70-2026 (NEC 2026), Article 120.**
 
 ---
 
@@ -139,6 +139,15 @@ GPT's audit found 11 failures out of 170 checks. GPT wrote the fixes (commit `e9
 | R7-8 | **Excel:** `hv.heatType`, `hv.heat`, `hv.units`, `hv.heatNew`, `hv.spaceV240`, `hv.spaceLeg` rows are replaced by four Yes/No rows `hv.src.heatpump`, `hv.src.furnace`, `hv.src.storage`, `hv.src.space`, and a new list ID `hvstore`. | The old rows are still read. |
 | R7-10 | **The separate "Other electric heat" section is gone.** | Its loads (baseboard, wall, bath heaters running with the main heat) are space heaters: tick Space heaters with the other sources. Year-round heat such as heat tape, snow-melt mats, sauna, pool or spa heaters is not space heating; enter it under Other loads, where it always counts at 100% and isn't dropped when cooling governs. |
 | R7-9 | **Phone list layout.** | On phones the × sat in a 36 px column but was 40 px wide, so every row ran 4 px past the card and the × was clipped. Lists with many columns (EV charger on the Existing tab) squeezed the nameplate box to nothing. Now: the × sits on the name line; value columns share the second line equally; header labels are bottom-aligned, start where the input text starts, and tick-box labels are centred on one line; number spinners are hidden in lists; gaps tighten under 380 px. Measured at 320, 360, 375, 390 and 430 px: no overflow, every label within 6 px of its box's centre. |
+
+### Round-7 closeout (GPT review of `0293eec`; fixes by Claude)
+
+| # | Finding | Disposition |
+|---|---|---|
+| R7-11 | A converted old job with several 120 V space heaters entered as one total is split equally, which can understate the neutral and the heavier leg. | **Fixed.** `normHeat` marks that row (`importIssue`) when there was more than one heater and they were 120 V. The result is provisional ("Space heaters were converted from one N VA total for U heaters at 120 V. Enter each heater's rating and leg") until the row is edited. One heater, or 240 V heaters, aren't flagged: an equal split doesn't change the legs there. |
+| R7-12 | A typo in a spreadsheet heat-source Yes/No cell was read as No and silently switched that heating off. | **Fixed.** Any filled Yes/No cell (heat sources and the other Yes/No rows) that isn't Yes/No/Y/N/True/False/X/1/0 gives an import warning: "…is not Yes or No; read as No". The job is provisional until a heat-source tick (or that field) is changed in the form. |
+| Tests | `load-calc-audit.mjs` now has **186 checks**: GPT's 172, six mixed-source checks (Standard and Optional mixed house, interlocked heat pump + storage both methods, Existing furnace 80% / storage 50%, unticked source ignored), and eight for R7-11 and R7-12. All pass. | Also rechecked in the browser: old save with 4 × 120 V heaters provisional → final after entering a rating; spreadsheet "Yse" provisional → final after ticking Heat pump. Annex D, tsaielectro, PowerEstimator, example house, round 4–7 cases, Excel and PDF round trips, phone layout at 320–430 px: unchanged. |
+
 
 ---
 
@@ -284,6 +293,30 @@ Claude could not read the NFPA 70-2026 text. NFPA's site and the code-text mirro
 | Table 310.12 | 100→4 AWG Cu / 2 AWG Al … 400→400 / 600 kcmil | Matches the 2023 table |
 
 Sources consulted: sparkshift.app (2026 dwelling load changes), keentelengineering.com (NEC 2026 load calculations), kopperfield.com (NEC 2026 load calculations; EV charger load calc), intrysys.com (2023 vs 2026; NEC adoption by state), dakotaprep.com (new unit load), thepowerestimator.com (2023 vs 2026; methodology), ultimateelectriciansguide.com (standard vs optional 2026), necmastery.com (neutral; 220.83), wirewoman.com (120.7 / 705.13), threecrownselectric.com and dailybuilt.co (Colorado adoption), mikeholt.com (NEC adoption list).
+
+---
+
+## 7a. Code-book checks before permit sign-off (NFPA 70-2026)
+
+Claude has not read the NFPA text; these come from secondary sources (Section 7). Check each against the adopted code book and record the ruling here. Until then the calculator keeps the conservative choice shown.
+
+| # | Section | What to confirm | Calculator today |
+|---|---|---|---|
+| C1 | 120.41, 120.82(B)(1) | General lighting at 2 VA/ft² (the 120.13 branch-circuit count still 3 VA/ft²) | 2 VA/ft² |
+| C2 | Table 120.45 | Table number and steps: first 3,000 VA at 100%, 3,001–120,000 at 35%, rest 25% | As stated (J14) |
+| C3 | 120.53 | 75% for four or more appliances; the 500 W / ¼ hp eligibility, and whether a nameplate in VA can stand in for W | Needs the user's confirmation tick; VA filter 500 VA, 696 VA for motors (J11, J15) |
+| C4 | 120.54, Table 120.55 Notes 1–4 | Dryer 5,000 VA minimum and table; cooking columns, Note 4 conditions | As Section 4.1 |
+| C5 | 120.57 | **7,200 VA: a floor (larger of nameplate or 7,200) or only a fallback when the nameplate is unknown**, and whether that is the same in Standard, Optional and Existing | Larger of the two in all three methods (J2) |
+| C6 | 120.5(E) | No 125% continuous factor in load calculations, EVSE included | Not applied |
+| C7 | 120.60, 120.50 | Heating vs cooling noncoincident; 25% of the largest motor; treatment of verified interlocks | As Section 4.1 (J6, J7) |
+| C8 | 120.82(A)–(D) | 100 A minimum; 8 kVA at 100% then 40%; EVSE at 100% outside the 40% pool | As Section 4.2 |
+| C9 | 120.82(C) | **Mixed heating sources that can run together (J17)**: sum each at its own percentage, or largest only; interlocked heat pump (J1); air handler with each option (J3) | Sum (conservative); interlock = larger of compressor or 65% of strips; air handler at 100% |
+| C10 | 120.83 / Table 120.83 | **Percentages** (8 kVA at 100%, existing 40%, new EVSE and central resistance heat 80%, other new 50%); **which loads fill the first 8 kVA**; how HVAC is classified (larger of heating or cooling; heat-pump strips as central resistance heat; existing EVSE 7,200 VA) | As Section 6 (X1–X6, J9) |
+| C11 | 120.61 | **Neutral basis**; the 70% reduction for ranges and dryers; 70% of the part over 200 A; whether the 25% of the largest 120 V motor is added; **reconcile Annex D1(b): 78 A here vs 81 A published** | As Section 5 (J10) |
+| C12 | 120.7, Annex D Example D15 | Power control systems: how a listed system's setting is used (and any 80% limit), shared limits across several chargers, whole-service control | Only per-charger setpoints with the listed-system tick (J8) |
+| C13 | 230.79(C), Table 310.12 | 100 A minimum for a one-family service; conductor sizes (83%, 75 °C) | As Section 4.3 |
+
+**Limits that need manual review on every job (the calculator can't model them):** independent systems that can heat one zone while cooling another; interlocks across several systems (provisional when entered); whole-service power control and shared EV limits; actual panel leg assignments for existing services (automatic balancing is an estimate); appliance W/hp eligibility (VA approximation); cooking outside Table 120.55 and Qty over 200 (both provisional).
 
 ---
 

@@ -119,6 +119,41 @@ check('Invalid voltage flag cannot silently turn 48 A at 240 V into 5,760 VA',
   !voltageJob.evse.length || voltageJob.evse[0].va === 11520
     || LC.standard({ ...voltageJob, ...dwelling }).provisional.length > 0, true);
 
+// Round 7: several electric heat sources
+const SRC = o => ({ heatpump: false, furnace: false, storage: false, space: false, ...o });
+const heatLine = r => r.lines.find(l => /120\.51|120\.82\(C\)/.test(l.ref)).va;
+const mixed = { ...dwelling, hvac: { heatSrc: SRC({ heatpump: true, furnace: true, space: true }) },
+  hvComp: [{ va: 5760 }], hvSupp: [{ va: 10000 }], hvHeat: [{ va: 5000 }], hvSpace: [{ va: 1500, qty: 2 }],
+  hvCool: [{ va: 5760 }], hvAir: [{ va: 1200 }] };
+check('Mixed sources: Standard heating adds every ticked source', heatLine(LC.standard(mixed)), 24960);
+check('Mixed sources: Optional adds each at its own percentage', heatLine(LC.optional(mixed)), 18660);
+const lockedStore = { ...dwelling, hvac: { heatSrc: SRC({ heatpump: true, storage: true }), interlock: true },
+  hvComp: [{ va: 9000 }], hvSupp: [{ va: 10000 }], hvStore: [{ va: 8000 }], hvAir: [{ va: 1200 }] };
+check('Interlocked heat pump + storage: Standard compressor mode governs', heatLine(LC.standard(lockedStore)), 18200);
+check('Interlocked heat pump + storage: Optional', heatLine(LC.optional(lockedStore)), 18200);
+check('Existing: new furnace at 80%, new storage at 50%', LC.existing({ ...dwelling, existSvc: 200,
+  hvac: { heatSrc: SRC({ furnace: true, storage: true }) }, hvHeat: [{ va: 10000, isNew: true }], hvStore: [{ va: 8000, isNew: true }] }).total, 20200);
+check('Unticked heat source is not counted', LC.standard({ ...mixed, hvac: { heatSrc: SRC({}) } }).total,
+  LC.standard({ ...dwelling, hvCool: [{ va: 5760 }], hvAir: [{ va: 1200 }] }).total);
+// Round 7 closeout: converted 120 V heater totals stay provisional until each heater is entered
+const oldSpace = units => ({ ...dwelling, hvac: { heatType: 'space', heat: 6000, units, spaceV240: false, spaceLeg: 'A' } });
+check('Converted multi-heater 120 V total is provisional', LC.standard(oldSpace(4)).provisional.some(r => /converted from one/.test(r)), true);
+check('Converted single 120 V heater is not flagged', LC.standard(oldSpace(1)).provisional.some(r => /converted from one/.test(r)), false);
+check('Converted multi-heater 240 V total is not flagged', LC.standard({ ...oldSpace(4), hvac: { ...oldSpace(4).hvac, spaceV240: true } })
+  .provisional.some(r => /converted from one/.test(r)), false);
+const edited = LC.normHeat(oldSpace(4)); delete edited.hvSpace[0].importIssue;
+check('Converted heaters clear once the row is confirmed', LC.standard(edited).provisional.some(r => /converted from one/.test(r)), false);
+// Round 7 closeout: a typo in a heat-source Yes/No cell can't silently switch heating off
+for (const bad of ['Yess', 'maybe']) {
+  const job = parseInputsV2([IN_HDR, row({ ID: 'dw.sqft', Value: 2000 }), row({ ID: 'hv.src.heatpump', Value: bad }),
+    row({ ID: 'hvcomp', Section: 'Heating and cooling', Item: 'Heat pump', Qty: 1, Value: 5760, Unit: 'VA' })], null);
+  check(`Invalid heat-source value "${bad}" makes the job provisional`, LC.standard(job).provisional.some(r => /not Yes or No/.test(r)), true);
+}
+const okJob = parseInputsV2([IN_HDR, row({ ID: 'dw.sqft', Value: 2000 }), row({ ID: 'hv.src.heatpump', Value: 'Yes' }),
+  row({ ID: 'hvcomp', Section: 'Heating and cooling', Item: 'Heat pump', Qty: 1, Value: 5760, Unit: 'VA' })], null);
+check('Valid heat-source Yes is read', okJob.hvac.heatSrc.heatpump, true);
+check('Valid heat-source Yes is not flagged', LC.standard(okJob).provisional.length, 0);
+
 for (const method of ['standard', 'optional', 'existing']) {
   for (const sqft of [500, 1499, 1500, 1501, 2000, 3250, 7000]) {
     for (const va of [1, 499, 500, 1499, 1500, 23999, 24000]) {
