@@ -236,14 +236,14 @@ details.job[open] summary{margin-bottom:10px}
         <h2>Dwelling <span class="ref">120.41 · 120.52</span></h2>
         <p class="hint">Floor area from outside dimensions. Leave out open porches, garages, and unfinished space not adaptable for future use.</p>
         <div class="fields">
-          <label class="f">Living area (ft²)<input type="number" id="sqft" min="0" step="1" inputmode="numeric"></label>
+          <label class="f">Living area (ft²)<input type="text" class="grp" id="sqft" inputmode="numeric" autocomplete="off"></label>
           <label class="f">Small-appliance circuits (min 2)<input type="number" id="sa" min="2" step="1" inputmode="numeric"></label>
           <label class="f">Laundry circuits (min 1)<input type="number" id="laundry" min="1" step="1" inputmode="numeric"></label>
         </div>
         <div id="exWrap" hidden>
           <p class="hint" style="margin-top:12px">Existing dwelling: the living area above is the whole house, including any addition. Tick <b>New</b> on every load being added.</p>
           <div class="fields">
-            <label class="f">Of which new floor area (ft²)<input type="number" id="newSqft" min="0" step="1" inputmode="numeric"></label>
+            <label class="f">Of which new floor area (ft²)<input type="text" class="grp" id="newSqft" inputmode="numeric" autocomplete="off"></label>
             <label class="f">Existing service rating (A)<input type="number" id="existSvc" min="0" step="1" inputmode="numeric"></label>
             <label class="f">Of which new small-appliance and laundry circuits<input type="number" id="newSa" min="0" step="1" inputmode="numeric"></label>
           </div>
@@ -914,6 +914,9 @@ LISTS.hvAir.v240=true; LISTS.hvCool.v240=true; LISTS.hvSpace.v240=true; // untic
 // Default for the 240 V-only box until the user sets it: EV chargers yes; air handler yes unless the heat is gas
 // (no electric heat), where the furnace blower is 120 V; everything else no unless its name says 240 V.
 const v240Default=key=>key==='evse'||key==='hvCool'||key==='hvSpace'?true:key==='hvAir'?airDefault():undefined;
+// Thousands separators in VA and floor-area boxes. Stored values stay plain numbers; commas are shown only.
+const grp=v=>{ const t=String(v??'').replace(/,/g,'').trim(); if(!/^\d+(\.\d*)?$/.test(t)) return String(v??''); const [a,b]=t.split('.'); return a.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(b!=null?'.'+b:''); };
+const ungrp=v=>String(v).replace(/,/g,'').trim();
 function renderList(key){
   const cfg=LISTS[key], box=$('list-'+key), arr=S[key], ex=S.method==='existing';
   const checks=[...(cfg.r53&&S.method==='standard'?[['r53','500 W+']]:[]),...(cfg.motor?[['motor','Motor']]:[]),...(cfg.v240?[['v240','240 V']]:[]),...(ex?[['isNew','New']]:[])];
@@ -928,7 +931,7 @@ function renderList(key){
   let h='';
   if(arr.length) h+=`<div class="row rowhead" ${st}>`+cfg.cols.map(c=>`<span>${c[2]}</span>`).join('')+checks.map(c=>`<span class="ck">${c[1]}</span>`).join('')+(legs?'<span class="ck">Leg</span>':'')+'<span></span></div>';
   arr.forEach((r,i)=>{
-    h+=`<div class="row" ${st}>`+cfg.cols.map(c=>`<input class="${c[0]==='setpoint'?'sp':c[0]==='qty'?'qty':''}" id="${key}-${i}-${c[0]}" aria-label="${c[2]} ${i+1}" type="${c[1]}" ${c[0]==='qty'?'min="1" step="1" inputmode="numeric" placeholder="1"':c[1]==='number'?'min="0" step="any" inputmode="decimal"':''} data-l="${key}" data-i="${i}" data-k="${c[0]}" value="${esc(r[c[0]])}" ${c[0]==='name'?(cfg.hv?'autocomplete="off" placeholder="Name"':`data-pick="${key}" autocomplete="off" placeholder="Pick or type"`):''} ${c[0]==='setpoint'?'placeholder="—"':''}>`).join('')
+    h+=`<div class="row" ${st}>`+cfg.cols.map(c=>{ const g=c[0]==='va'||c[0]==='setpoint'; return `<input class="${c[0]==='setpoint'?'sp':c[0]==='qty'?'qty':''}${g?' grp':''}" id="${key}-${i}-${c[0]}" aria-label="${c[2]} ${i+1}" type="${g?'text':c[1]}" ${c[0]==='qty'?'min="1" step="1" inputmode="numeric" placeholder="1"':g?'inputmode="decimal" autocomplete="off"':c[1]==='number'?'min="0" step="any" inputmode="decimal"':''} data-l="${key}" data-i="${i}" data-k="${c[0]}" value="${esc(g?grp(r[c[0]]):r[c[0]])}" ${c[0]==='name'?(cfg.hv?'autocomplete="off" placeholder="Name"':`data-pick="${key}" autocomplete="off" placeholder="Pick or type"`):''} ${c[0]==='setpoint'?'placeholder="—"':''}>`; }).join('')
       +checks.map(([k,l])=>`<label class="chk"><input type="checkbox" id="${key}-${i}-${k}" data-l="${key}" data-i="${i}" data-k="${k}" ${(k==='v240'?LC.is240(r,v240Default(key)):!!r[k])?'checked':''}><span class="sr">${l} ${i+1}</span></label>`).join('')
       +(legs?`<select class="leg" id="${key}-${i}-leg" aria-label="Leg for 120 V row ${i+1}" data-l="${key}" data-i="${i}" data-k="leg"${LC.is240(r,v240Default(key))?' disabled title="240 V load: on both legs"':''}>${[['','Auto'],['A','A'],['B','B']].map(([v,t])=>`<option value="${v}"${(r.leg||'')===v?' selected':''}>${t}</option>`).join('')}</select>`:'')
       +`<button class="x" type="button" aria-label="Remove row ${i+1}" data-rm="${key}" data-i="${i}">×</button></div>`;
@@ -973,7 +976,7 @@ function renderMethodText(){
 }
 function renderAll(){
   renderJob();
-  $('sqft').value=S.sqft; $('sa').value=S.sa; $('laundry').value=S.laundry; $('cookCombine').checked=!!(S.cookCombine&&S.cookVerified); $('evEms').checked=!!S.evEms; $('newSqft').value=S.newSqft??''; $('newSa').value=S.newSa??''; $('existSvc').value=S.existSvc??'';
+  $('sqft').value=grp(S.sqft); $('sa').value=S.sa; $('laundry').value=S.laundry; $('cookCombine').checked=!!(S.cookCombine&&S.cookVerified); $('evEms').checked=!!S.evEms; $('newSqft').value=grp(S.newSqft??''); $('newSa').value=S.newSa??''; $('existSvc').value=S.existSvc??'';
   Object.keys(LISTS).filter(k=>!LISTS[k].hv).forEach(renderList); renderHVAC(); renderMethodText(); renderResult();
 }
 function renderResult(){
@@ -1008,15 +1011,18 @@ function clearImport(at){
   if(at.field&&S.importIssues){ delete S.importIssues[at.field]; if(at.field==='cookCombine') delete S.importIssues.cookVerified; }
   if((at.list&&at.list.startsWith('hv'))||(at.field&&at.field.startsWith('hvac.'))) S.importProblems=[];
 }
+// Add the commas once the box is left (not while typing, so the cursor doesn't jump).
+document.addEventListener('focusout',e=>{ const t=e.target; if(t.classList&&t.classList.contains('grp')) t.value=grp(t.value); });
 document.addEventListener('input',e=>{
   const t=e.target, d=t.dataset;
   clearImport(d.l?{list:d.l,i:+d.i}:d.src?{field:'hvac.src'}:d.hv?{field:'hvac.'+d.hv}:d.job?{field:'job.'+d.job}:{field:t.id});
-  if(d.l){S[d.l][+d.i][d.k]=t.type==='checkbox'?t.checked:t.value;
+  const tv=t.classList.contains('grp')?ungrp(t.value):t.value;
+  if(d.l){S[d.l][+d.i][d.k]=t.type==='checkbox'?t.checked:tv;
     if(d.l==='cooking'){ S.cookVerified=false; $('cookCombine').checked=false; } if(d.k==='v240'&&document.getElementById(d.l+'-'+d.i+'-leg')) renderList(d.l);}
   else if(d.job){S.job[d.job]=t.value;}
   else if(d.src){S.hvac.heatSrc={...S.hvac.heatSrc,[d.src]:t.checked}; renderHVAC();}
   else if(d.hv){S.hvac[d.hv]=t.type==='checkbox'?t.checked:t.value;}
-  else if(['sqft','sa','laundry','newSqft','existSvc','newSa'].includes(t.id)){S[t.id]=t.value;}
+  else if(['sqft','sa','laundry','newSqft','existSvc','newSa'].includes(t.id)){S[t.id]=tv;}
   else if(t.id==='cookCombine'){S.cookCombine=t.checked; S.cookVerified=t.checked;}
   else if(t.id==='evEms'){S.evEms=t.checked;}
   else return;
