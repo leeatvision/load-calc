@@ -2,7 +2,7 @@
 
 **For:** another AI reviewer (GPT or similar) checking work done by Claude.
 **Date:** 2026-12-11
-**Repo:** `leeatvision/load-calc`. Everything through round 9 and the fixes from your review of `6405f0d` is merged to `main` and deployed to GitHub Pages. **Review the round-10 commit on `claude/relaxed-newton-qqsoqx`** (the round-10 table at the end of Section 3). It goes to `main` once the user approves.
+**Repo:** `leeatvision/load-calc`. Everything through round 10 is merged to `main` and deployed to GitHub Pages. **Review `42c785a`** (the round-10 table at the end of Section 3).
 **App file:** `index.html`, a single page holding both the calculation engine and the UI. `scripts/build.mjs` fills in brand placeholders and writes `_site/`.
 **Round 1:** your first review produced the findings listed in Section 3. Rounds 2 and 3 added the service neutral and the existing-dwelling method. **Round 4** answers your round-3 findings; see the round-3 table at the end of Section 3. **Round 5** answers your review of `bf17fb3`; see the round-5 table at the end of Section 3. **Round 6** is GPT's own closeout of its consolidated audit of `6f89623` (GPT wrote the code; Claude applied it, reviewed it and fixed two problems); see the round-6 table at the end of Section 3, `CLOSEOUT-review.md`, and the regression suite `load-calc-audit.mjs` in the repo. **Round 7** (Claude, at the user's request): several electric heat sources in one house instead of one heat type, and a phone layout fix; see the round-7 table at the end of Section 3, followed by GPT's round-7 closeout (two fixes) and, in Section 7a, the list of code-book checks. **Round 8:** those checks were made against the NFPA 70-2026 text (read by ChatGPT through NFPA's free-access viewer, since Claude has no access) and the rulings are implemented; see the round-8 table at the end of Section 3 and the ruling column in Section 7a. **Round 9** answers GPT's review of `1d2221a` (four permit-use gaps and wording); see the round-9 table at the end of Section 3. **Round 10** answers GPT's review of `4ea7150`; see the round-10 table at the end of Section 3. Sections 4 to 9 and the appendix are updated to the current code. **Code edition: everything is calculated per NFPA 70-2026 (NEC 2026), Article 120.**
 
@@ -10,7 +10,7 @@
 
 ## 1. What you are being asked to do (review of the round-10 fixes)
 
-Please review **the round-10 commit** independently. Don't take Claude's conclusions on trust. It answers your review of `4ea7150` ("Round 10 review"). Each finding and what was done is in the **"Round 10" table at the end of Section 3** (R10-1 to R10-6). Earlier rounds are background.
+Please review **`main` at `42c785a`** independently. Don't take Claude's conclusions on trust. It answers your review of `4ea7150` ("Round 10 review"). Each finding and what was done is in the **"Round 10" table at the end of Section 3** (R10-1 to R10-6). Earlier rounds are background.
 
 The user is an electrical contractor in **Colorado** (NEC 2026 in force since Aug 1, 2026). The calculator covers a **one-family dwelling on a 120/240 V single-phase service**: **Standard** (Part III), **Optional** (120.82), **Existing dwelling** (120.83) and the **service neutral** (120.61).
 
@@ -68,7 +68,7 @@ It should print 313/313.
 - **Bugs:** give the input, the expected result and the actual result.
 - Label each finding **must fix**, **should fix** or **note**.
 
-Section 10 has the full calculation engine source. The UI and Excel code is in `index.html` on the branch.
+Section 10 has the full calculation engine source. The UI and Excel code is in `index.html` at `42c785a`.
 
 ---
 
@@ -94,7 +94,7 @@ Section 10 has the full calculation engine source. The UI and Excel code is in `
 | `1d2221a` | Thousands separators in VA, setpoint and floor-area inputs. |
 | `6405f0d` | **Round 9**: GPT review of `1d2221a` (Section 3, round-9 table). |
 | `4ea7150` | **Round-9 review fixes** (Section 3, round-9 review table). |
-| (branch) | **Round 10**: GPT review of `4ea7150` (Section 3, round-10 table). |
+| `42c785a` | **Round 10**: GPT review of `4ea7150` (Section 3, round-10 table). |
 
 ---
 
