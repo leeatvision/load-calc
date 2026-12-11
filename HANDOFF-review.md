@@ -1,52 +1,56 @@
-# Handoff: independent review of the Dwelling Load Calc (rounds 2 to 10)
+# Handoff: independent review of the Dwelling Load Calc (rounds 2 to 11)
 
 **For:** another AI reviewer (GPT or similar) checking work done by Claude.
 **Date:** 2026-12-11
-**Repo:** `leeatvision/load-calc`. Everything through round 10 is merged to `main` and deployed to GitHub Pages. **Review `42c785a`** (the round-10 table at the end of Section 3).
+**Repo:** `leeatvision/load-calc`. Everything through round 10 is merged to `main` and deployed to GitHub Pages. **Review the round-11 commit on `claude/relaxed-newton-qqsoqx`** (the round-11 table at the end of Section 3). It goes to `main` once the user approves.
 **App file:** `index.html`, a single page holding both the calculation engine and the UI. `scripts/build.mjs` fills in brand placeholders and writes `_site/`.
-**Round 1:** your first review produced the findings listed in Section 3. Rounds 2 and 3 added the service neutral and the existing-dwelling method. **Round 4** answers your round-3 findings; see the round-3 table at the end of Section 3. **Round 5** answers your review of `bf17fb3`; see the round-5 table at the end of Section 3. **Round 6** is GPT's own closeout of its consolidated audit of `6f89623` (GPT wrote the code; Claude applied it, reviewed it and fixed two problems); see the round-6 table at the end of Section 3, `CLOSEOUT-review.md`, and the regression suite `load-calc-audit.mjs` in the repo. **Round 7** (Claude, at the user's request): several electric heat sources in one house instead of one heat type, and a phone layout fix; see the round-7 table at the end of Section 3, followed by GPT's round-7 closeout (two fixes) and, in Section 7a, the list of code-book checks. **Round 8:** those checks were made against the NFPA 70-2026 text (read by ChatGPT through NFPA's free-access viewer, since Claude has no access) and the rulings are implemented; see the round-8 table at the end of Section 3 and the ruling column in Section 7a. **Round 9** answers GPT's review of `1d2221a` (four permit-use gaps and wording); see the round-9 table at the end of Section 3. **Round 10** answers GPT's review of `4ea7150`; see the round-10 table at the end of Section 3. Sections 4 to 9 and the appendix are updated to the current code. **Code edition: everything is calculated per NFPA 70-2026 (NEC 2026), Article 120.**
+**Round 1:** your first review produced the findings listed in Section 3. Rounds 2 and 3 added the service neutral and the existing-dwelling method. **Round 4** answers your round-3 findings; see the round-3 table at the end of Section 3. **Round 5** answers your review of `bf17fb3`; see the round-5 table at the end of Section 3. **Round 6** is GPT's own closeout of its consolidated audit of `6f89623` (GPT wrote the code; Claude applied it, reviewed it and fixed two problems); see the round-6 table at the end of Section 3, `CLOSEOUT-review.md`, and the regression suite `load-calc-audit.mjs` in the repo. **Round 7** (Claude, at the user's request): several electric heat sources in one house instead of one heat type, and a phone layout fix; see the round-7 table at the end of Section 3, followed by GPT's round-7 closeout (two fixes) and, in Section 7a, the list of code-book checks. **Round 8:** those checks were made against the NFPA 70-2026 text (read by ChatGPT through NFPA's free-access viewer, since Claude has no access) and the rulings are implemented; see the round-8 table at the end of Section 3 and the ruling column in Section 7a. **Round 9** answers GPT's review of `1d2221a` (four permit-use gaps and wording); see the round-9 table at the end of Section 3. **Round 10** answers GPT's review of `4ea7150`; see the round-10 table at the end of Section 3. **Round 11** answers GPT's final review of `42c785a`; see the round-11 table at the end of Section 3. Sections 4 to 9 and the appendix are updated to the current code. **Code edition: everything is calculated per NFPA 70-2026 (NEC 2026), Article 120.**
 
 ---
 
-## 1. What you are being asked to do (review of the round-10 fixes)
+## 1. What you are being asked to do (review of the round-11 fixes)
 
-Please review **`main` at `42c785a`** independently. Don't take Claude's conclusions on trust. It answers your review of `4ea7150` ("Round 10 review"). Each finding and what was done is in the **"Round 10" table at the end of Section 3** (R10-1 to R10-6). Earlier rounds are background.
+Please review **the round-11 commit** independently. Don't take Claude's conclusions on trust. It answers your final review of `42c785a` ("Fix before permit use"). Each finding and what was done is in the **"Round 11" table at the end of Section 3** (R11-1 to R11-6). Earlier rounds are background. Every reproduction you gave was added as a test before the code was changed, with its safe path beside it.
 
-The user is an electrical contractor in **Colorado** (NEC 2026 in force since Aug 1, 2026). The calculator covers a **one-family dwelling on a 120/240 V single-phase service**: **Standard** (Part III), **Optional** (120.82), **Existing dwelling** (120.83) and the **service neutral** (120.61).
+The user is an electrical contractor in **Colorado**. The calculator covers a **one-family dwelling on a 120/240 V single-phase service**: **Standard** (Part III), **Optional** (120.82), **Existing dwelling** (120.83) and the **service neutral** (120.61), all per **NEC 2026**. The job now records the permitting authority and the edition it enforces (R11-6).
 
 **Please check:**
 
-1. **R10-1, Excel can't turn an invalid entry into a valid one.** The writer now exports the separately controlled units count and the monitored device rating as entered ("4xyz" stays "4xyz"). A writer-to-import browser test covers it.
-2. **R10-2, an edited workbook can't renew a stale answer.** The workbook carries hidden rows (`hv.togetherKey`, `hv.noteKey`, `hv.ctrlKey`) recording the equipment each answer was given for. On import they are compared with the equipment in the sheet. Changed equipment, or an answer with no record row (an older or hand-made sheet), is asked again.
-   - Is "asked again" right for sheets made before this round? Their answers are lost on import.
-   - Saves inside the app (browser storage, PDF) with the older key format are restamped, since they were current when saved.
-3. **R10-3, Optional comparison.** The "for comparison only" figure is now the largest single 120.82(C) option (cooling, or one heating alternative on its own), not a sum. When heat comes from more than one alternative, or heating and cooling are added together, the 120.82(C) line is labeled "Heating / A/C (planning estimate, not one 120.82(C) option)" on screen, in the PDF and in Excel.
-4. **R10-4, EV load management.** A new question asks whether the system provides overload protection for the device it monitors.
-   - Unanswered: provisional.
-   - **Yes:** the device rating must be a positive whole number of amps (else provisional). The settings of every setpoint row are **added together** (per charger, or once for a row sharing one limit) and compared with 80% of the device. All setpoint rows are taken as on one monitored device.
-   - **No:** setpoints are used, with no 80% check.
-   - Is "No" right to leave final?
-5. **R10-5, the 120.6 basis.** "No" (interlock or unlikely) without a basis is provisional. The basis is tied to the equipment too: after an equipment change and a fresh answer, an old basis doesn't count until it is edited or retyped (the screen says so).
-   - The fingerprint now includes row names. The calculator can't tell a renamed unit from a replaced one of the same VA, so either asks again. Rows of an unticked heat source are left out.
-6. **R10-6, reversible heat pump.** With a heat pump, cooling, and "Yes" (both counted), the result is provisional until "The cooling equipment is separate from the heat pump" is ticked, or the answer is changed to No.
+1. **R11-1, loading a file never makes an old confirmation current.**
+   - Spreadsheet: a record row that is missing, blank or not in the current format reads as unconfirmed. It is never restamped.
+   - Browser or PDF saves from before round 10: a confirmation is carried over only when the round-9 algorithm (`LC.legacyKeys`) rebuilds the saved key exactly. Otherwise, and when there is no key at all, the answer stays on screen as a suggestion: both counted, provisional.
+   - The basis is tied to the equipment **and** the answer (`noteKey` = equipment + answer). Switching "unlikely" to "interlock" needs the basis edited or retyped.
+   - The separate-cooling tick has its own record (`sepKey`). After the A/C is replaced, it must be ticked again.
+   - A stale basis or tick stays stale in both exports.
+2. **R11-2, heat pump plus independent heat (120.6).** With a heat pump and other electric heat (furnace, storage or space heaters), "No" now covers the heat pump's own changeover only. The cooling mode counts the cooling **plus** the independent heat, and the reversing compressor is counted once per mode. The motor allowance, heavier leg and neutral are recomputed in each mode as before. Your fixture now gives 26,925 VA / 125 A. One heat pump alone, and independent A/C plus furnace, are unchanged. Optional and Existing with mixed heat stay provisional.
+   - Is counting the independent heat in every cooling mode the right conservative model? A listed control that also locks out the other heat isn't modeled.
+3. **R11-3, EV credit scoped to what was confirmed.**
+   - Setpoints are used only after **"Listed system and its settings for these chargers"** is filled in. That entry is tied to the charger rows (name, VA, Qty, setpoint, 240 V) and to the load-management answers. Any change, or a file that can't show the record, goes back to nameplate (final, with a note).
+   - "Shared by the row" applies only when exactly one row with Qty over 1 has a setpoint. With more such rows, each charger is counted at its setting and the result is provisional: your two-row case gives 30,720 VA, provisional, not 15,360 final.
+   - The overload question now has three answers: "Yes, and all load-managed chargers are on this one device" (summed 80% check), "Yes, on more than one device" (provisional, manual review), and "No (as documented)".
+   - **Existing:** EV chargers are always at nameplate (120.83(3)(e)), so a setpoint changes neither the total nor the adequacy decision. When the settings are documented, a "120.7 alternative, for information only" line gives the setpoint figure separately. Your fixture: 29,416 VA / 123 A, not adequate on 110 A, with or without the setting.
+4. **R11-4, missing ratings.** A named row with no rating (cooking, appliances, other loads and HVAC rows of ticked sources) makes the result provisional: "Equipment with no rating: …". New and untouched rows have no name, with an example name shown as grey placeholder text. Saves from before this round lose an example name only on a row left blank. Dryers and EV chargers with no rating are counted at 5,000 VA and 7,200 VA as before.
+5. **R11-5, Note 6.** Note 6 is no longer used for the service. The service always counts each cooking unit; your two 8 kW wall ovens give 10,400 VA. With the tick, a warning gives the Note 6 branch-circuit load, labeled as a branch-circuit figure. This is why one baseline check changed (see the Round 11 table).
+6. **R11-6, permitting authority and edition.** New job fields: "Permitting authority (AHJ)" and "NEC edition the AHJ enforces". An edition other than 2026 makes the result provisional. A blank edition gives a warning asking for it. The fields print in the PDF and the Excel export.
 
-**Cases to try.** All are covered in `load-calc-audit.mjs`, or in the browser test where noted:
+**Cases to try.** All are in `load-calc-audit.mjs`, or in `tests/round11-browser.cjs` where noted:
 
 | Case | Expected |
 |---|---|
-| Optional: furnace 10,000 + storage 8,000 + A/C 9,600 VA, "Yes" | Provisional; label "planning estimate"; comparison "largest single 120.82(C) option is 9,600 VA" |
-| Optional: storage 8,000 + A/C 9,600 VA, "Yes" | 25,800 VA total, provisional; comparison 9,600 VA → 17,800 VA |
-| Furnace 10,000 + A/C 9,600 VA, "No: unlikely", basis blank | Provisional: "Record the basis" |
-| Same, basis entered | Final |
-| Chargers only, overload Yes, 50 A device, two rows of 32 A | 64 A on the 50 A device: provisional |
-| Same, 80 A device | Final |
-| Device rating "50abc" | Provisional; kept as "50abc" through Excel |
-| Overload unanswered | Provisional |
-| Heat pump 4,500 + cooling 4,000 VA, "Yes" | Provisional until the cooling is ticked as separate |
-| Excel: `hv.ctrlUnits` "4xyz" exported and imported (browser test) | Stays "4xyz", 65% |
-| Excel: A/C VA edited in the workbook (browser test) | 120.6 asked again |
-| Excel: record rows deleted (browser test) | 120.6 asked again |
-| Annex D D1(a), D1(b), D2(a), D2(b), D2(c); tsaielectro; PowerEstimator | Unchanged (Section 9a), with a basis entered where the printed example answers "No" |
+| Workbook with a garbled or round-9 record, A/C 12,000 VA, "No" | Both counted (22,000 VA), provisional |
+| Intact workbook record for the same equipment | Same total and status as before export |
+| Round-9 browser save, key matches its equipment / for other equipment / no key | Final / suggestion, provisional / provisional |
+| Basis written for "unlikely", answer switched to "interlock" | Provisional, "Record the basis" |
+| Heat pump + A/C, "Yes", separate tick, then A/C replaced and "Yes" re-answered | Provisional again |
+| Heat pump 4,500 VA heating / 9,600 VA cooling + 10,000 VA furnace, "No" | 26,925 VA, 125 A |
+| Two Qty-2 setpoint rows, "shared by the row" | At least 23,040 VA (30,720), provisional |
+| Existing 2,000 ft², 30,000 VA existing 240 V, new 11,520 VA EVSE with a 3,840 VA setting | 29,416 VA, 123 A, not adequate on 110 A; 120.7 figure shown separately |
+| Setpoint with no documentation, or documentation for another setpoint | Nameplate |
+| Condenser, water heater and wall oven named with no rating | Provisional |
+| Two 8 kW wall ovens, Note 6 ticked | 10,400 VA for the service; Note 6 figure in a warning |
+| Edition "2023" / "2026" | Provisional / final |
+| Browser: enter, export, reopen XLSX and PDF; edit the workbook; old save; EV edit after documenting (`tests/round11-browser.cjs`) | 25 checks |
+| Annex D D1(a)–D2(c), tsaielectro, PowerEstimator, the example house | Unchanged |
 
 **To run the checks:**
 
@@ -54,21 +58,34 @@ The user is an electrical contractor in **Colorado** (NEC 2026 in force since Au
 node load-calc-audit.mjs index.html
 ```
 
-It should print 313/313.
+It should print 341/341. For the browser tests, build the site with `node scripts/build.mjs`, then run each test with `LIBS` set to a `node_modules` folder holding exceljs, jspdf, jspdf-autotable and xlsx. You also need Playwright's Chromium.
 
-**Still not modeled (provisional or flagged, by design):**
-- whole-service or shared power control systems (Annex D15);
+```bash
+LIBS=/path/to/node_modules node tests/round11-browser.cjs
+```
+
+```bash
+LIBS=/path/to/node_modules node tests/round10-browser.cjs
+```
+
+**Left for manual review on purpose (provisional or flagged):**
+- EV chargers on more than one monitored device;
+- several Qty-over-1 charger rows answered "shared";
+- systems that also monitor other loads, or the whole service (Annex D15);
+- a listed control that locks out independent heat while a heat pump cools;
 - zone-by-zone heating and cooling;
 - interlocks across several heat-pump systems;
+- mixed heat in Optional and Existing;
 - cooking past 12 units in a Table 120.55 column;
-- loads over 600 A.
+- loads over 600 A;
+- any job whose AHJ enforces an edition other than 2026.
 
 **How to report:**
 - **Code issues:** cite the NEC section, say what the app does and what it should do, and give a worked example.
 - **Bugs:** give the input, the expected result and the actual result.
 - Label each finding **must fix**, **should fix** or **note**.
 
-Section 10 has the full calculation engine source. The UI and Excel code is in `index.html` at `42c785a`.
+Section 10 has the full calculation engine source. The UI and Excel code is in `index.html` on the branch.
 
 ---
 
@@ -95,6 +112,8 @@ Section 10 has the full calculation engine source. The UI and Excel code is in `
 | `6405f0d` | **Round 9**: GPT review of `1d2221a` (Section 3, round-9 table). |
 | `4ea7150` | **Round-9 review fixes** (Section 3, round-9 review table). |
 | `42c785a` | **Round 10**: GPT review of `4ea7150` (Section 3, round-10 table). |
+| `1274cb6` | Handoff for round 10. |
+| (branch) | **Round 11**: GPT final review of `42c785a` (Section 3, round-11 table). |
 
 ---
 
@@ -257,6 +276,19 @@ ChatGPT read the 2026 text for each item in Section 7a and gave a ruling. What c
 | R10-5 should | "No" without a basis gave a final result (125 A → 100 A on an empty "unlikely"). Old notes carried forward to new equipment. | "No" without a basis is provisional. The basis has its own equipment record (`noteKey`): after an equipment change, an old basis doesn't count until edited or retyped, and the screen says so. The fingerprint now includes row names (a rename and a replacement look the same) and skips rows of unticked heat sources; VA, Qty, sources and the interlock are in it as before. |
 | R10-6 should | Standard could count a reversible heat pump twice on "Yes" (4,500 heat + 4,000 cool = 8,500, final). | Heat pump + cooling + "Yes" is provisional until "The cooling equipment is separate from the heat pump" is ticked (shown with a heat pump and cooling), or the answer is changed to No. Excel row `hv.hpCoolSeparate`. |
 | Tests | — | `load-calc-audit.mjs`: **313 checks** (287 before; existing fixtures give a basis or answer the overload question; 26 added). New browser test: 21 checks covering the Excel writer to import, edited and record-less workbooks, the EV question, the heat pump tick, the planning label and old key formats. Annex D, tsaielectro, PowerEstimator and the earlier browser scripts unchanged. Phone 320–430 px: no overflow. |
+
+
+### Round 11: GPT final review of `42c785a` and fixes by Claude
+
+| # | Finding | What the calculator does now |
+|---|---|---|
+| R11-1 must | Loading a file could make an old confirmation current: a workbook with a nonempty, unrecognized record was restamped, and old browser or PDF saves were restamped without checking. The basis carried over to a different answer, and the separate-cooling tick carried over to a replaced A/C. | The parser turns any record that isn't in the current format into "unconfirmed" (`!sheet`). Migration restamps a pre-round-10 key only when the round-9 algorithm rebuilds it exactly from the saved equipment (`LC.legacyKeys`); otherwise the answer is kept as a suggestion (`!old`): both counted, provisional. The basis record includes the answer (`LC.noteKey`). The separate-cooling tick has its own record (`sepKey`, Excel row `hv.sepKey`). Stale records stay stale through Excel and PDF, and the example house is confirmed for its own equipment. |
+| R11-2 must | One heat pump's changeover rule excluded independent heat: heat pump 4,500 / 9,600 VA plus a 10,000 VA furnace, "No", gave 20,550 VA / 100 A, final. | With a heat pump and other electric heat, the cooling mode is cooling plus the independent heat. Each mode counts the reversing compressor once and recomputes the motor allowance, heavier leg and neutral. The fixture gives 26,925 VA / 125 A. A warning explains it, and the 120.6 question says "No" must cover every load left out. One heat pump alone and independent A/C + furnace are unchanged. |
+| R11-3 must | A job-wide "shared" answer applied to every Qty-2 row (15,360 VA, final, checked at 64 A). A setting changed the Existing 120.83 result and its adequacy (29,416 VA / 123 A not adequate → 23,272 VA / 97 A adequate). | Setpoints need the listed system and its settings documented for these chargers (`evDoc`). The documentation is tied to the charger rows and the load-management answers (`LC.evKey`; Excel rows `ev.doc` and hidden `ev.key`). Without it, or after any change, the chargers are at nameplate. "Shared" covers one Qty-over-1 row only; with more, each charger is counted at its setting and the result is provisional. The overload answer says whether all chargers are on one monitored device (summed 80% check) or on more than one (manual review). Existing always uses nameplate for 120.83 and its adequacy, and shows the 120.7 figure separately, for information. |
+| R11-4 should | Named equipment with blank ratings dropped out silently (4,925 VA, final). | A named row with no rating is provisional ("Equipment with no rating: …"). New and untouched rows have no name and show an example as grey placeholder text. Older saves lose the example name only on rows left blank (state version `v: 11`). |
+| R11-5 should | Note 6 was accepted for two wall ovens and no cooktop (9,600 VA, final, instead of 10,400 VA), and used for the service. | The service always counts each cooking unit. The tick now shows the Note 6 branch-circuit load in a warning, worded as a branch-circuit figure. **Changed baseline:** "Cooking cites Note 6 for cooktop + ovens" now checks the warning, not the service line. |
+| R11-6 should | Record the permitting authority and the confirmed NEC edition; a 2026 worksheet isn't a permit result where 2023 governs. | New job fields: "Permitting authority (AHJ)" and "NEC edition the AHJ enforces", in the PDF and Excel. An edition other than 2026 makes the result provisional. A blank edition gives a warning. |
+| Tests | — | `load-calc-audit.mjs`: **341 checks**. That is the 313 baseline plus 28 new reproduction and safe-path checks. Baseline inputs were adjusted only where a new required entry applies: the EV documentation on chargers-only fixtures, and "Yes, one device" for the renamed overload choice, with a new check that a bare "Yes" stays unanswered. One baseline expectation changed by design (Note 6, above). New browser test `tests/round11-browser.cjs` (25 checks); `tests/round10-browser.cjs` (21) is now in the repo too. The Annex D, tsaielectro and PowerEstimator figures and the example house (56,265 / 45,100 / 31,512 VA) are unchanged. Phone 320–430 px: no overflow. |
 
 ---
 
@@ -553,7 +585,7 @@ Sources: thepowerestimator.com (methodology page and "one house run both ways"),
 
 ---
 
-## 10. Appendix: calculation engine source (from `index.html`, round 10)
+## 10. Appendix: calculation engine source (from `index.html`, round 11)
 
 ```js
 // ---- Load calculation engine: NEC 2026 Article 120, one-family dwelling, 120/240 V single-phase ----
@@ -678,12 +710,18 @@ const LC = (() => {
   const srcKey = h => HEAT_SRC.map(k => !!(h.heatSrc || {})[k]);
   const hvKey = s0 => { const s = normHeat(s0), h = s.hvac || {}; return 'v2:' + JSON.stringify([srcKey(h), !!h.interlock, rowsKey(s, ['hvCool', 'hvComp', 'hvSupp', 'hvHeat', 'hvStore', 'hvSpace', 'hvAir'])]); };
   const heatKey = s0 => { const s = normHeat(s0); return 'v2:' + JSON.stringify([srcKey(s.hvac || {}), rowsKey(s, ['hvHeat', 'hvSpace'])]); };
+  // The basis for "No" is tied to the equipment and to the answer it was written for.
+  const noteKey = s0 => hvKey(s0) + '|' + ((s0.hvac || {}).together || '');
+  // Keys saved before round 10 (4ea7150). A saved confirmation is carried over only when this rebuilds it exactly.
+  const legacyKeys = s0 => { const s = normHeat(s0), h = s.hvac || {}, src = { heatpump: false, furnace: false, storage: false, space: false, ...(h.heatSrc || {}) };
+    const rk = ks => ks.map(k => (Array.isArray(s[k]) ? s[k] : []).filter(r => num(r.va)).map(r => [num(r.va), Math.max(1, parseInt(r.qty) || 1)]));
+    return { hv: JSON.stringify([src, !!h.interlock, rk(['hvCool', 'hvComp', 'hvSupp', 'hvHeat', 'hvStore', 'hvSpace', 'hvAir'])]), heat: JSON.stringify([src, rk(['hvHeat', 'hvSpace'])]) }; };
   // 120.6 answer: 'interlock' (an interlock or the controls prevent it), 'unlikely' (a finding that simultaneous
   // use is unlikely), 'yes'. '' when unanswered, or when the heating or cooling equipment changed after answering.
   const hvAnswer = s => { const h = s.hvac || {}, a = h.together; if (!['interlock', 'unlikely', 'yes'].includes(a)) return { a: '' };
     if (h.togetherKey != null && h.togetherKey !== hvKey(s)) return { a: '', stale: true };
     // A "No" counts only with a basis recorded for this same equipment (an old note doesn't carry over).
-    const basis = String(h.togetherNote || '').trim() && (h.noteKey == null || h.noteKey === hvKey(s));
+    const basis = String(h.togetherNote || '').trim() && (h.noteKey == null || h.noteKey === noteKey(s));
     return { a, basis: !!basis }; };
   // Separately controlled units for 120.82(C)(4)-(5): a whole number from 1 to the heating units entered, confirmed
   // by the user for the equipment as it is now.
@@ -744,8 +782,11 @@ const LC = (() => {
     // answers that (hvac.together: 'no' / 'yes'); with 'yes' every heating mode also carries the cooling.
     // Unanswered (or answered for other equipment) counts both, as a conservative preview; the result is provisional.
     const ans = hvAnswer(s), together = ans.a !== 'interlock' && ans.a !== 'unlikely' && tot0('cool') && heatModes.length;
+    // "No" with a heat pump covers its own changeover only: other electric heat (furnace, storage, space heaters)
+    // is independent of it, so it is counted with the cooling as well (the reversing compressor once per mode).
+    const indep = !together && hp.length && base.length && tot0('cool');
     const modes = together ? heatModes.map(m => ({ kind: 'both', keys: [...m.keys, 'cool'], label: m.label + ' + cooling (can run together)' }))
-      : [...heatModes, ...(tot0('cool') ? [{ kind: 'cool', keys: ['cool'], label: 'Cooling' }] : [])];
+      : [...heatModes, ...(tot0('cool') ? [indep ? { kind: 'both', keys: ['cool', ...base], label: 'Cooling + ' + join(base).toLowerCase() + ' (independent of the heat pump)' } : { kind: 'cool', keys: ['cool'], label: 'Cooling' }] : [])];
     if (!modes.length && tot0('blower')) modes.push({ kind: 'air', keys: [], label: 'Air handler / furnace only' });
     modes.forEach(m => { if (tot0('blower')) m.keys.push('blower');
       m.va = m.keys.reduce((t, k) => t + tot0(k), 0);
@@ -754,8 +795,8 @@ const LC = (() => {
         ...(m.keys.includes('blower') ? motorsFor('blower', 'Air handler / furnace blower', airDflt) : [])]; });
     const both = !!(tot0('cool') && heatModes.length), asked = !!ans.a;
     // A heat pump's heating and cooling are one machine: counting both needs confirmation that the cooling is separate.
-    const hpTwice = !!(together && ans.a === 'yes' && src.heatpump && tot0('cool') && (tot0('comp') || tot0('supp')) && !h.hpCoolSeparate);
-    return { both, together: !!together, asked, answer: ans.a, basis: !!ans.basis, stale: !!ans.stale, hpTwice, blower: tot('blower'), cool: tot('cool'), src, heat: tot('heat'), stor: tot('stor'), comp: tot('comp'), supp: tot('supp'), xheat: tot('xheat'), xUnits, heatUnits,
+    const hpTwice = !!(together && ans.a === 'yes' && src.heatpump && tot0('cool') && (tot0('comp') || tot0('supp')) && !(h.hpCoolSeparate && (h.sepKey == null || h.sepKey === hvKey(s))));
+    return { both, indep: !!indep, together: !!together, asked, answer: ans.a, basis: !!ans.basis, stale: !!ans.stale, hpTwice, blower: tot('blower'), cool: tot('cool'), src, heat: tot('heat'), stor: tot('stor'), comp: tot('comp'), supp: tot('supp'), xheat: tot('xheat'), xUnits, heatUnits,
       blowerEach: big('blower'), coolEach: big('cool'), compEach: big('comp'), d, tot, modes, air120, rows120,
       interlock: !!h.interlock && !ambiguousInterlock(s) };
   }
@@ -770,15 +811,28 @@ const LC = (() => {
   }
   // EV setpoints count only when the user confirms a listed load-management system enforces them (120.7);
   // otherwise they are dropped here and a warning says so.
-  const prep = s0 => { const s = normHeat(s0), over = [];
-    // 120.7: a setting replaces the nameplate only for a listed system that monitors and controls just the chargers.
-    // A row of several chargers held to one shared limit (evShare 'group') counts that limit once.
-    const ev = s.evPcs === 'ctl' ? (s.evse || []).map(e => num(e.setpoint) && s.evShare === 'group' && (parseInt(e.qty) || 1) > 1
+  // 120.7 credit is given only for what was confirmed: a listed system that monitors and controls just the chargers,
+  // with the system and its settings documented for these chargers. The documentation is tied to the charger rows
+  // and the answers below; any change (or a file that can't show it) drops back to nameplate.
+  const evKey = s => 'v2:' + JSON.stringify([(s.evse || []).filter(evOn).map(e => [String(e.name || '').trim(), num(e.va), Math.max(1, parseInt(e.qty) || 1), num(e.setpoint), is240(e, true)]),
+    s.evPcs || '', s.evShare || '', s.evOverload || '', String(s.evOcpd ?? '').trim(), String(s.evDoc || '').trim()]);
+  const evState = s => { const sp = (s.evse || []).filter(e => evOn(e) && num(e.setpoint));
+    const multi = sp.filter(e => (parseInt(e.qty) || 1) > 1).length;
+    if (s.evPcs !== 'ctl' || !sp.length) return { credit: false, sp: sp.length, multi };
+    if (!String(s.evDoc || '').trim()) return { credit: false, sp: sp.length, multi, why: 'nodoc' };
+    if (s.evKey != null && s.evKey !== evKey(s)) return { credit: false, sp: sp.length, multi, why: 'stale' };
+    // One shared/each answer covers one row with Qty over 1; with more, each charger is counted at its setting.
+    return { credit: true, sp: sp.length, multi, group: s.evShare === 'group' && multi === 1 }; };
+  const prep = s0 => { const s = normHeat(s0), over = [], es = evState(s);
+    // 120.7: a setting replaces the nameplate only when credited (evState). A single row of several chargers
+    // held to one shared limit counts that limit once.
+    const ev = es.credit ? (s.evse || []).map(e => num(e.setpoint) && es.group && (parseInt(e.qty) || 1) > 1
         ? { ...e, va: num(e.va) * Math.min(QMAX, parseInt(e.qty) || 1), qty: 1, name: `${e.name || 'EV chargers'} (${parseInt(e.qty)} sharing one limit)` } : e)
       : (s.evse || []).map(e => ({ ...e, setpoint: '' }));
-    return { ...s, _inputProblems: inputProblems(s), _missingEvRating: (s.evse || []).some(e => num(e.setpoint) && !num(e.va) && s.evPcs !== 'ctl'), _over: over, cooking: expandQty(s.cooking, over), dryers: expandQty(s.dryers, over), appliances: expandQty(s.appliances, over), evse: expandQty(ev, over), other: expandQty(s.other, over) }; };
+    return { ...s, _raw: s, _evCredit: es.credit, _inputProblems: inputProblems(s), _missingEvRating: (s.evse || []).some(e => num(e.setpoint) && !num(e.va) && !es.credit), _over: over, cooking: expandQty(s.cooking, over), dryers: expandQty(s.dryers, over), appliances: expandQty(s.appliances, over), evse: expandQty(ev, over), other: expandQty(s.other, over) }; };
   // Warnings every method shares: quantities over the limit, the laundry minimum, EV setpoints above nameplate.
   function commonWarn(s, warn) {
+    if (!String((s.job || {}).nec || '').trim()) warn.push('Record the permitting authority (AHJ) and the NEC edition it enforces under Job details. This worksheet follows NEC 2026 Article 120; where the AHJ has adopted another edition, it is not a permit calculation.');
     if ((parseInt(s.laundry) || 0) < 1) warn.push('A one-family dwelling needs at least one 20 A laundry circuit (210.11(C)(2)). Counted as 1 circuit at 1,500 VA (120.52(B)).');
     if (!s.evPcs && (s.evse || []).some(e => num(e.setpoint))) warn.push('EV setpoints are ignored until you choose what the listed load-management system monitors (120.7). Chargers are counted at nameplate (7,200 VA where the nameplate isn\'t entered).');
     if (s.evPcs === 'mixed' && (s.evse || []).some(e => num(e.setpoint))) warn.push('The load-management system also monitors other loads. 120.7 then sizes on the system\'s minimum operating setting with the 80% limit on the monitored overcurrent device, which this calculator does not model. Chargers are counted at nameplate; have the arrangement reviewed.');
@@ -787,24 +841,32 @@ const LC = (() => {
   // Assumptions the result rests on, printed with it (and on the PDF and Excel exports).
   // 120.7 check when the listed system provides overload protection: every charger setting on the monitored
   // device, added together, may not exceed 80% of that device. All setpoint rows are taken as on one device.
-  const evPcsCheck = s => { const rows = (s.evse || []).filter(e => evOn(e) && num(e.setpoint));
-    if (s.evPcs !== 'ctl' || !rows.length) return { need: false };
+  const evPcsCheck = s => { const rows = (s.evse || []).filter(e => evOn(e) && num(e.setpoint)), es = s._evCredit == null ? evState(s) : { credit: s._evCredit, group: false };
+    if (!es.credit || !rows.length) return { need: false };
     const raw = String(s.evOcpd ?? '').trim(), oc = /^\d+$/.test(raw) && +raw > 0 ? +raw : 0, bad = raw !== '' && !oc;
-    const amps = rows.reduce((t, e) => t + num(e.setpoint) / (is240(e, true) ? 240 : 120) * (s.evShare === 'group' ? 1 : Math.max(1, parseInt(e.qty) || 1)), 0);
+    const amps = rows.reduce((t, e) => t + num(e.setpoint) / (is240(e, true) ? 240 : 120) * (es.group ? 1 : Math.max(1, parseInt(e.qty) || 1)), 0);
     return { need: true, ans: s.evOverload || '', oc, bad, raw, amps: Math.round(amps * 10) / 10, over: !!(s.evOverload === 'yes' && oc && amps > 0.8 * oc + 1e-9) }; };
+  const s0Of = s => s._raw || s;
   const assumeWarn = (s, h, warn) => {
     const spRows = (s.evse || []).filter(e => evOn(e) && num(e.setpoint));
-    if (s.evPcs === 'ctl' && spRows.some(e => (parseInt(e.qty) || 1) > 1) && !s.evShare) warn.push('A charger row with Qty over 1 has a setpoint. Say under EV chargers whether each charger has its own limit or the chargers on the row share one; until then each is counted at the setpoint and the result is provisional.');
+    { const es = evState(s0Of(s));
+      if (s.evPcs === 'ctl' && es.sp && es.why === 'nodoc') warn.push('EV setpoints are not used yet: record the listed load-management system and its settings for these chargers under EV chargers (120.7). Chargers are counted at nameplate until then.');
+      if (s.evPcs === 'ctl' && es.sp && es.why === 'stale') warn.push('The EV chargers or load-management answers changed after the system and settings were documented (or the file can\'t show which setup they were written for). Chargers are counted at nameplate until you edit or retype the documentation under EV chargers to confirm it (120.7).');
+      if (es.credit && es.multi > 1 && s.evShare === 'group') warn.push('More than one charger row with Qty over 1 has a setpoint. One "shared by the row" answer can\'t cover them all, so each charger is counted at its setting and the result is provisional. Enter chargers that share a limit as the only row with Qty over 1, or have the arrangement reviewed (120.7).'); }
+    if (s._evCredit && spRows.some(e => (parseInt(e.qty) || 1) > 1) && !s.evShare) warn.push('A charger row with Qty over 1 has a setpoint. Say under EV chargers whether each charger has its own limit or the chargers on the row share one; until then each is counted at the setpoint and the result is provisional.');
     { const c = evPcsCheck(s);
       if (c.need && !c.ans) warn.push('Say under EV chargers whether the load-management system provides overload protection for the overcurrent device it monitors. Its settings may then not exceed 80% of that device (120.7). Until then the result is provisional.');
       if (c.need && c.ans === 'yes' && c.bad) warn.push(`The monitored overcurrent device rating "${c.raw}" is not a whole number of amps. Enter the device's rating; until then the result is provisional.`);
       if (c.need && c.ans === 'yes' && !c.oc && !c.bad) warn.push('The load-management system provides overload protection: enter the rating of the overcurrent device it monitors under EV chargers, for the 80% check (120.7). Until then the result is provisional.');
-      if (c.need && c.ans === 'yes' && c.oc) warn.push(`120.7 check: the charger settings add up to ${c.amps} A on the ${c.oc} A monitored device (80% is ${0.8 * c.oc} A)${c.over ? ': too high. Lower the settings or check the device; the result is provisional.' : '.'} All setpoint rows are taken as on that one device.`); }
+      if (c.need && c.ans === 'yes' && c.oc) warn.push(`120.7 check: the charger settings add up to ${c.amps} A on the ${c.oc} A monitored device (80% is ${0.8 * c.oc} A)${c.over ? ': too high. Lower the settings or check the device; the result is provisional.' : '.'} Confirmed: all load-managed chargers are on that one monitored device. Branch circuits and equipment are not checked here.`);
+      if (c.need && c.ans === 'multi') warn.push('The load-managed chargers are on more than one monitored device. Each device needs its own 80% check, which this calculator does not model: the result is provisional (120.7).');
+      if (c.need && c.ans === 'no') warn.push('The documented system does not provide overload protection for a monitored device, so no 80% device check applies. The setpoints are used as documented; branch circuits and equipment are not checked here (120.7).'); }
     if (s.evPcs === 'mixed' && !spRows.length && (s.evse || []).some(evOn)) warn.push('Load management that also monitors other loads is selected, but no setpoint is entered: chargers are counted at nameplate, with no load-management credit (120.7). The system itself is not checked.');
-    if (s.evPcs === 'ctl' && spRows.length) warn.push('EV setpoints are used in place of nameplate because the listed system monitors and controls only the chargers (120.7). Each row\'s setpoint must be that system\'s setting for the charger(s) on the row. A system that also monitors other loads, or manages the whole service, is not modeled.');
+    if (s._evCredit && spRows.length) warn.push('EV setpoints are used in place of nameplate because the listed system monitors and controls only the chargers (120.7). Each row\'s setpoint must be that system\'s setting for the charger(s) on the row. A system that also monitors other loads, or manages the whole service, is not modeled.');
     const note = String((s.hvac || {}).togetherNote || '').trim();
     if (h.both && h.answer === 'interlock') warn.push('Heating and cooling are taken as noncoincident because an interlock or the controls prevent them running together; only the larger is counted (120.6).' + (h.basis ? ` Basis recorded: ${note}.` : ' No basis is recorded for this equipment: name the listed interlock or control under Heating and cooling. The result is provisional until then.'));
     if (h.both && h.answer === 'unlikely') warn.push('Heating and cooling are taken as noncoincident on a finding that simultaneous use of the feeder or service loads is unlikely; only the larger is counted (120.6).' + (h.basis ? ` Basis recorded: ${note}.` : ' No basis is recorded for this equipment: state the finding under Heating and cooling. The result is provisional until then.'));
+    if (h.indep) warn.push('There is a heat pump and other electric heat. "No" covers the heat pump\'s own changeover only: the other electric heat doesn\'t depend on it and can run while the heat pump cools, so it is counted with the cooling (120.6). The heat pump compressor is counted once in each mode.');
     if (h.hpTwice) warn.push('Heating and cooling are both counted, and a heat pump is ticked. If the cooling row is the same heat pump, it can\'t heat and cool at once: answer "No: interlock or controls". If the cooling is separate equipment, tick that under Heating and cooling. The result is provisional until then.');
     if (h.both && h.stale) warn.push('The heating or cooling equipment changed after the 120.6 answer was given. Answer again under Heating and cooling; until then both are counted and the result is provisional.');
     else if (h.both && !h.asked) warn.push('Answer under Heating and cooling whether heating and cooling can run at the same time (120.6). Until then both are counted, as a conservative preview, and the result is provisional.');
@@ -856,12 +918,16 @@ const LC = (() => {
       lines.push({ ref: '120.54', label: 'Clothes dryer' + (dr.length > 1 ? 's' : ''), detail: (dr.length > 2 ? `${dr.length} dryers, ${fmt(dv)} VA × ${dp}% (Table 120.54)` : dr.map(x => !num(x.va) ? 'nameplate not entered → 5,000 VA' : num(x.va) < 5000 ? `${fmt(num(x.va))} → 5,000 VA min` : `${fmt(num(x.va))} VA`).join(', ')), va: drDem, x: { qty: dr.length, qu: 'dryers', conn: dv, pct: dp, basis: 'Larger of 5,000 VA or nameplate, each' + (dr.length > 2 ? `; Table 120.54, ${dp}% for ${dr.length} dryers` : '') }, parts: dr.map(d => ({ label: d.name || 'Dryer', qty: num(d.va), qu: 'VA nameplate', conn: Math.max(5000, num(d.va)), basis: num(d.va) < 5000 ? '5,000 VA minimum applies' : 'Nameplate' })) });
     }
     // 4. Cooking
-    const combine = s.cookCombine && s.cookVerified;
+    // Note 6 is written for the branch-circuit load (one cooktop and up to two wall ovens on one branch circuit in
+    // the same room). The service uses each unit separately; the Note 6 figure is shown for the branch circuit only.
+    const combine = false, n6 = s.cookCombine && s.cookVerified;
     const ck = cooking(s.cooking || [], combine);
     const ckList = (s.cooking || []).filter(c => num(c.kw));
     if (ck.va) lines.push({ ref: 'Table 120.55', label: 'Cooking equipment', detail: ck.notes.join('; '), va: ck.va, x: { qty: ckList.length, qu: 'appliances', conn: ckList.reduce((t, c) => t + num(c.kw) * 1000, 0), basis: combine ? 'Table 120.55, Note 6 (treated as one range)' : 'Table 120.55, by column' }, parts: ck.parts });
     ck.notes.filter(n => n.includes('27 kW') || n.includes('more than 12')).forEach(n => warn.push(n));
-    if (s.cookCombine && ckList.length > 3) warn.push(`Note 6 covers one counter-mounted cooking unit and up to two wall-mounted ovens on one branch circuit in the same room. ${ckList.length} units were combined; check that Note 6 applies.`);
+    if (n6 && ckList.length >= 2 && ckList.length <= 3) { const b = cooking(s.cooking || [], true);
+      warn.push(`Table 120.55 Note 6 (branch circuit): if these are one counter-mounted cooktop and one or two wall ovens on one branch circuit in the same room, that circuit's load is ${fmt(b.va)} VA (treated as one range). Note 6 is a branch-circuit rule, so the service calculation above uses each unit separately (${fmt(ck.va)} VA).`); }
+    else if (n6) warn.push(`Note 6 covers one counter-mounted cooktop and one or two wall ovens on one branch circuit; ${ckList.length} cooking unit(s) are entered. The service uses each unit separately.`);
     // 5–8. Heating vs cooling (120.51, 120.6), largest motor (120.50), EVSE (120.57), other loads.
     // Every permitted HVAC operating mode is run through the whole result: its VA, the 25% of the largest motor,
     // and the heavier-leg check. The mode giving the highest heavier-leg current governs the service. The neutral
@@ -918,7 +984,7 @@ const LC = (() => {
       detail: `Leg A ${Math.round(legA * 10) / 10} A, Leg B ${Math.round(legB * 10) / 10} A, each with 25% of the largest motor on it; the service is sized on the heavier leg` + (items.some(i => !i.leg) ? '. Loads without a set leg are placed largest first on the lighter leg' : ''), va: g.heavy * V - g.sum,
       x: { conn: g.heavy * V - g.sum, pct: 100, basis: 'Added so that total ÷ 240 V equals the heavier leg' } });
     const total = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0);
-    const res = finish(lines, total, warn, s, [...(ck.notes.some(n => n.includes('27 kW') || n.includes('more than 12')) ? ['Cooking equipment outside Table 120.55'] : []), ...(s.cookCombine && (!combine || ckList.length < 2 || ckList.length > 3) ? ['Confirm one cooktop and one or two wall ovens on the same branch circuit in the same room for Note 6'] : [])]);
+    const res = finish(lines, total, warn, s, [...(ck.notes.some(n => n.includes('27 kW') || n.includes('more than 12')) ? ['Cooking equipment outside Table 120.55'] : []), ]);
     // Service neutral (120.61): the largest across the permitted modes, which need not be the mode governing the service.
     const nrun = runs.reduce((b, r) => !b || r.na > b.na ? r : b, null);
     const na = nrun.na, nva = na * V, nadj = na > 200 ? 200 + (na - 200) * 0.7 : na;
@@ -1023,8 +1089,10 @@ const LC = (() => {
   // electric resistance heat at 80%, all other new load at 50%. These percentages come from secondary summaries
   // of NFPA 70-2026 and are flagged for checking. The 8 kVA is filled with existing load first, then new load at
   // 50%, then new load at 80%: that order gives the largest result.
-  function existing(s0) {
-    const s = prep(s0);
+  // 120.83(3)(e) takes EV chargers at nameplate: load-management settings don't change the 120.83 result or the
+  // existing-service check. With credited settings (evState), the 120.7 figure is shown separately, for information.
+  function existing(s0, pcsAlt) {
+    const s = prep(pcsAlt ? s0 : { ...s0, evse: (s0.evse || []).map(e => ({ ...e, setpoint: '' })) });
     const lines = [], warn = [];
     commonWarn(s0, warn);
     const sqft = num(s.sqft), nsq = Math.min(num(s.newSqft), sqft), sa = Math.max(2, parseInt(s.sa) || 0), ld = Math.max(1, parseInt(s.laundry) || 0);
@@ -1113,6 +1181,8 @@ const LC = (() => {
     // Checking an existing service: 120 V loads have to be on their actual panel legs, not placed by the calculator.
     const noLeg = fixedLegLoads.filter(x => x.va && x.leg !== 'A' && x.leg !== 'B').length + modes.some(m => m.keys.some(k => h.rows120([k]).some(r => r.va && r.leg !== 'A' && r.leg !== 'B')));
     if (svc && noLeg) { prov.push('120 V loads without a set panel leg'); warn.push('Set the actual panel leg (A or B) on each 120 V load. The existing-service check needs the real panel layout, not the calculator\'s placement.'); }
+    if (!pcsAlt && evState(normHeat(s0)).credit) { const a = existing(s0, true);
+      warn.push(`120.7 alternative, for information only: with the documented load-management settings the load would be ${fmt(a.total)} VA (${a.amps} A). The 120.83 calculation and the existing-service check above use the EV nameplate ratings (120.83(3)(e)); have the AHJ confirm before relying on the settings.`); }
     const res = finish(lines, total, warn, s, prov);
     // The existing service has to carry the heavier leg too: when that leg is over the rating, the service is
     // reported as too small on the heavier leg rather than adequate.
@@ -1141,6 +1211,14 @@ const LC = (() => {
     const invalid = value => entered(value) && (!Number.isFinite(Number(value)) || Number(value) < 0);
     const badCount = value => invalid(value) || (entered(value) && !Number.isInteger(Number(value)));
     if ([s.sqft, s.newSqft].some(invalid)) reasons.push('Enter valid nonnegative floor areas');
+    // Equipment the user named but gave no rating would drop out of the load silently. An unnamed blank row is an
+    // untouched placeholder. (Dryers and EV chargers with no rating are already counted at 5,000 / 7,200 VA.)
+    { const on = (s.hvac || {}).heatSrc || {}, RS = { hvComp: 'heatpump', hvSupp: 'heatpump', hvHeat: 'furnace', hvStore: 'storage', hvSpace: 'space' };
+      const names = [['cooking', 'kw'], ['appliances', 'va'], ['other', 'va'], ['hvCool', 'va'], ['hvComp', 'va'], ['hvSupp', 'va'], ['hvHeat', 'va'], ['hvStore', 'va'], ['hvAir', 'va'], ['hvSpace', 'va']]
+        .filter(([k]) => !RS[k] || on[RS[k]]).flatMap(([k, f]) => (s[k] || []).filter(r => r && String(r.name || '').trim() && !(num(r[f]) > 0)).map(r => String(r.name).trim()));
+      if (names.length) reasons.push(`Equipment with no rating: ${[...new Set(names)].join(', ')}. Enter each rating, or remove the row if it isn't part of this job`); }
+    // This worksheet is NEC 2026. Where the AHJ enforces another edition it isn't a permit calculation.
+    { const nec = String((s.job || {}).nec || '').trim(); if (nec && !/2026/.test(nec)) reasons.push(`The AHJ enforces ${nec}; this worksheet follows NEC 2026 Article 120, so it is not a permit calculation for that edition`); }
     if ([s.sa, s.laundry, s.newSa, s.existSvc].some(badCount)) reasons.push('Use whole numbers for circuit counts and existing service rating');
     if (num(s.newSqft) > num(s.sqft)) reasons.push('New floor area exceeds total floor area');
     if (num(s.newSa) > Math.max(2, num(s.sa)) + Math.max(1, num(s.laundry))) reasons.push('New circuit count exceeds total circuit count');
@@ -1157,11 +1235,13 @@ const LC = (() => {
       if (hp.both && ['interlock', 'unlikely'].includes(hp.answer) && !hp.basis) reasons.push('Record the basis for "No" under Heating and cooling (the interlock or control, or the finding) for this equipment (120.6)');
       if (hp.hpTwice) reasons.push('Confirm the cooling equipment is separate from the heat pump, or answer No: a heat pump can\'t heat and cool at once (120.6)'); }
     { const hp = hvacParts(s); if (hp.both && !hp.asked) reasons.push(hp.stale ? 'Heating or cooling equipment changed after the 120.6 answer: answer it again' : 'Answer whether heating and cooling can run at the same time (120.6)'); }
-    if (s.evPcs === 'ctl' && (s.evse || []).some(e => evOn(e) && num(e.setpoint) && (parseInt(e.qty) || 1) > 1) && !s.evShare) reasons.push('Say whether each charger has its own load-management limit or the chargers on a row share one (120.7)');
+    { const es = evState(s); if (es.credit && es.multi > 1 && s.evShare === 'group') reasons.push('More than one charger row with Qty over 1 has a setpoint; one shared-limit answer can\'t cover them (120.7)'); }
+    if (evState(s).credit && (s.evse || []).some(e => evOn(e) && num(e.setpoint) && (parseInt(e.qty) || 1) > 1) && !s.evShare) reasons.push('Say whether each charger has its own load-management limit or the chargers on a row share one (120.7)');
     { const c = evPcsCheck(s);
       if (c.need && !c.ans) reasons.push('Say whether the EV load-management system provides overload protection (120.7)');
       if (c.need && c.ans === 'yes' && !c.oc) reasons.push(c.bad ? 'The monitored overcurrent device rating is not a whole number of amps (120.7)' : 'Enter the overcurrent device the EV load-management system monitors (120.7)');
-      if (c.over) reasons.push('The EV settings add up to more than 80% of the monitored overcurrent device (120.7)'); }
+      if (c.over) reasons.push('The EV settings add up to more than 80% of the monitored overcurrent device (120.7)');
+      if (c.need && c.ans === 'multi') reasons.push('Load-managed EV chargers on more than one monitored device need manual review (120.7)'); }
     if ((s.evse || []).some(e => evOn(e) && num(e.setpoint)) && s.evPcs === 'mixed') reasons.push('EV load management that also monitors other loads needs manual review (120.7); chargers are counted at nameplate');
     if (ambiguousInterlock(s)) reasons.push('Multi-unit heat-pump interlocks need a system-by-system review. The estimate includes all compressor and supplemental heat loads');
     return [...new Set(reasons)];
@@ -1181,7 +1261,7 @@ const LC = (() => {
   // Planned (set) legs versus the calculator's placement, for the screen and exports.
   // The calculator describes the leg assumptions; it doesn't verify field wiring.
   const legBasis = (n, ex) => !n.items ? '' : n.est ? `legs estimated for ${n.est} of ${n.est + n.set} 120 V load(s) (Auto)` + (ex ? '; not the actual panel legs' : '; not a planned panel layout') : ex ? 'actual panel legs as entered' : 'legs as entered (planned panel layout)';
-  return { standard, optional, existing, circuits, cooking, amps, fmt, is240, normHeat, HEAT_SRC, legBasis, hvKey, heatKey };
+  return { standard, optional, existing, circuits, cooking, amps, fmt, is240, normHeat, HEAT_SRC, legBasis, hvKey, heatKey, noteKey, legacyKeys, evKey };
 })();
 ```
 
@@ -1197,7 +1277,8 @@ const HVL=[['hvCool','cool','Cooling (A/C or heat pump)','A/C condenser','Add co
 // Electric heat sources, each ticked on its own (hvac.heatSrc). A house can have several.
 const HEATSRC=[['heatpump','Heat pump'],['furnace','Central electric furnace / strips'],['storage','Electric thermal storage'],['space','Space heaters (baseboard, wall, bath)']];
 const airDefault=(h=S.hvac)=>{const x=h.heatSrc||{}; return !!(x.heatpump||x.furnace||x.storage);};
-const SHEET_KEY='!sheet'; // an answer read from a sheet with no record of its equipment: never matches
+const SHEET_KEY='!sheet'; // an answer read from a sheet with no valid record of its equipment: never matches
+const OLD_KEY='!old'; // a saved answer that can't be shown to match its equipment: never matches
 function migrateHV(o){
   // 120.53: older saves had one confirmation for all appliances (with a VA filter); move it onto each row.
   // The ratings must be confirmed again per appliance: nothing is ticked automatically.
@@ -1224,14 +1305,26 @@ function migrateHV(o){
   // Round 9 saved 'no' with no basis: ask again. An answer or count with no fingerprint is taken as given for the
   // equipment it was loaded with (a saved job or a spreadsheet), so later equipment changes ask again.
   if(o.hvac.together==='no') o.hvac.together='';
-  // Keys from before round 10 used another format: they were current when saved, so they are restamped.
-  const old=k=>o.hvac[k]==null||(typeof o.hvac[k]==='string'&&o.hvac[k]!==SHEET_KEY&&!o.hvac[k].startsWith('v2:'));
-  if(o.hvac.together&&old('togetherKey')) o.hvac.togetherKey=LC.hvKey(o);
-  if(String(o.hvac.togetherNote||'').trim()&&old('noteKey')) o.hvac.noteKey=LC.hvKey(o);
-  if(o.hvac.ctrlUnits!=null&&o.hvac.ctrlUnits!==''&&o.hvac.ctrlFrom!=='legacy'&&old('ctrlKey')) o.hvac.ctrlKey=LC.heatKey(o);
+  // Confirmations are carried over only when they can be shown to match the equipment now loaded:
+  //  - current keys ('v2:') are kept and compared by the engine;
+  //  - a spreadsheet answer with a missing or unrecognized record reads as unconfirmed (set by the parser);
+  //  - a key saved before round 10 is restamped only when the old algorithm rebuilds it exactly;
+  //  - anything else (no key, a stale or unknown key) keeps the answer on screen as a suggestion, unconfirmed.
+  { const h=o.hvac, L=LC.legacyKeys(o), keyed=v=>v===SHEET_KEY||v===OLD_KEY||(typeof v==='string'&&v.startsWith('v2:'));
+    let proven=false;
+    if(h.together&&!keyed(h.togetherKey)){ proven=h.togetherKey!=null&&h.togetherKey===L.hv; h.togetherKey=proven?LC.hvKey(o):OLD_KEY; }
+    if(String(h.togetherNote||'').trim()&&!keyed(h.noteKey)) h.noteKey=proven&&h.noteKey==null?LC.noteKey(o):OLD_KEY;
+    if(h.ctrlUnits!=null&&h.ctrlUnits!==''&&h.ctrlFrom!=='legacy'&&!keyed(h.ctrlKey)) h.ctrlKey=h.ctrlKey!=null&&h.ctrlKey===L.heat?LC.heatKey(o):OLD_KEY;
+    if(h.hpCoolSeparate&&!keyed(h.sepKey)) h.sepKey=OLD_KEY; }
   HVL.forEach(([key])=>{ if(!Array.isArray(o[key])) o[key]=[]; });
   // Saves and spreadsheets from before the Note 6 confirmation: a ticked Note 6 box counts as confirmed.
   if(o.cookCombine===true&&o.cookVerified===undefined) o.cookVerified=true;
+  // Saves from before round 11 filled new rows with example names ("Water heater", "A/C condenser"). Left blank,
+  // those were placeholders: they lose the name so they stay placeholders instead of reading as unrated equipment.
+  if(o.v==null){ const PH={cooking:['Range'],appliances:['Water heater'],...Object.fromEntries(HVL.map(([k,,,n])=>[k,[n]]))};
+    Object.entries(PH).forEach(([k,ns])=>(Array.isArray(o[k])?o[k]:[]).forEach(r=>{ const f=k==='cooking'?'kw':'va';
+      if(r&&ns.includes(String(r.name||'').trim())&&!(parseFloat(String(r[f]??'').replace(/,/g,''))>0)) r.name=''; })); }
+  o.v=11;
   return o;
 }
 ```
