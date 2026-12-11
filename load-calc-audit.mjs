@@ -33,7 +33,7 @@ check('example Optional VA', LC.optional(demo).total, 45100);
 check('example Existing VA', LC.existing(demo).total, 31512);
 const cool = { va: 2400, v240: false };
 check('Standard evaluates heavier leg in all modes', LC.standard({
-  ...dwelling, hvac: { heatType: 'furnace', together: 'interlock' }, hvHeat: [{ va: 5000 }],
+  ...dwelling, hvac: { heatType: 'furnace', together: 'interlock', togetherNote: 'One thermostat' }, hvHeat: [{ va: 5000 }],
   hvCool: [cool], other: [{ va: 13575, v240: true }],
 }).service, 110);
 check('Neutral can peak in a different mode', LC.standard({
@@ -44,7 +44,7 @@ check('Existing catches a split-leg overload in its selected mode', LC.existing(
   other: [{ va: 36850, v240: true }, { va: 2400, v240: false, leg: 'A' }, { va: 100, v240: true, isNew: true }],
 }).existing.ok, false);
 const otherMode = LC.existing({
-  ...dwelling, existSvc: 100, hvac: { heatType: 'none', together: 'interlock' },
+  ...dwelling, existSvc: 100, hvac: { heatType: 'none', together: 'interlock', togetherNote: 'One thermostat' },
   hvCool: [{ va: 11000, v240: true }],
   hvSpace: [{ va: 5000, v240: false, isNew: true, leg: 'A' }],
   other: [{ va: 28250, v240: true }],
@@ -122,7 +122,7 @@ check('Invalid voltage flag cannot silently turn 48 A at 240 V into 5,760 VA',
 // Round 7: several electric heat sources
 const SRC = o => ({ heatpump: false, furnace: false, storage: false, space: false, ...o });
 const heatLine = r => r.lines.find(l => /120\.51|120\.82\(C\)/.test(l.ref)).va;
-const mixed = { ...dwelling, hvac: { heatSrc: SRC({ heatpump: true, furnace: true, space: true }), together: 'interlock' },
+const mixed = { ...dwelling, hvac: { heatSrc: SRC({ heatpump: true, furnace: true, space: true }), together: 'interlock', togetherNote: 'One thermostat' },
   hvComp: [{ va: 5760 }], hvSupp: [{ va: 10000 }], hvHeat: [{ va: 5000 }], hvSpace: [{ va: 1500, qty: 2 }],
   hvCool: [{ va: 5760 }], hvAir: [{ va: 1200 }] };
 check('Mixed sources: Standard heating adds every ticked source', heatLine(LC.standard(mixed)), 24960);
@@ -196,7 +196,7 @@ check('Optional: furnace + space heaters is not provisional',
   optHeat({ hvac: { heatSrc: { furnace: true, space: true } }, hvHeat: [{ name: 'F', qty: 1, va: 10000 }], hvSpace: [{ name: 'S', qty: 3, va: 1000 }] }).provisional.length, 0);
 check('Optional: heat pump + thermal storage is provisional (different alternatives)',
   optHeat({ hvac: { heatSrc: { heatpump: true, storage: true } }, hvComp: [{ name: 'HP', qty: 1, va: 5000 }], hvStore: [{ name: 'T', qty: 1, va: 8000 }] }).provisional.some(r => /Mixed heat/.test(r)), true);
-const exSel = LC.existing({ ...dwelling, other: [{ va: 8000, v240: true }], hvac: { heatSrc: { furnace: true }, together: 'interlock' }, hvHeat: [{ name: 'F', qty: 1, va: 5000, isNew: true }], hvCool: [{ name: 'AC', qty: 1, va: 6000 }] });
+const exSel = LC.existing({ ...dwelling, other: [{ va: 8000, v240: true }], hvac: { heatSrc: { furnace: true }, together: 'interlock', togetherNote: 'One thermostat' }, hvHeat: [{ name: 'F', qty: 1, va: 5000, isNew: true }], hvCool: [{ name: 'AC', qty: 1, va: 6000 }] });
 check('Existing: larger connected load (cooling) is used', exSel.total, 8000 + (4000 + 4500 + 8000 + 6000 - 8000) * 0.4);
 check('Existing: mode with a larger result is flagged', exSel.warn.some(w => /larger connected heating or cooling load/.test(w)), true);
 check('Existing service check: 120 V load without a leg is provisional',
@@ -206,7 +206,7 @@ check('Existing service check: set legs are not provisional',
 check('Existing without a service rating: Auto legs allowed',
   LC.existing({ ...dwelling, other: [{ name: 'Fridge', va: 800, v240: false }] }).provisional.length, 0);
 check('Standard notes the Auto-leg assumption', LC.standard({ ...dwelling, other: [{ name: 'Fridge', va: 800, v240: false }] }).warn.some(w => /^Assumption: 120 V loads/.test(w)), true);
-const hc = together => ({ ...dwelling, hvac: { heatSrc: { furnace: true }, together }, hvHeat: [{ va: 10000 }], hvCool: [{ va: 9600 }] });
+const hc = together => ({ ...dwelling, hvac: { heatSrc: { furnace: true }, together, togetherNote: 'Basis' }, hvHeat: [{ va: 10000 }], hvCool: [{ va: 9600 }] });
 check('120.6 unanswered: provisional', LC.standard(hc(undefined)).provisional.some(r => /run at the same time/.test(r)), true);
 check('120.6 unanswered: Optional provisional too', LC.optional(hc(undefined)).provisional.some(r => /run at the same time/.test(r)), true);
 check('120.6 unanswered: Existing provisional too', LC.existing(hc(undefined)).provisional.some(r => /run at the same time/.test(r)), true);
@@ -217,7 +217,7 @@ check('120.6 Yes: Standard service rises', LC.standard(hc('yes')).service > LC.s
 check('120.6 Yes: Optional adds cooling to heating', LC.optional(hc('yes')).lines.find(l => l.ref === '120.82(C)').va, 0.65 * 10000 + 9600);
 check('120.6 Yes: Existing counts both', LC.existing(hc('yes')).total, 8000 + (4000 + 4500 + 10000 + 9600 - 8000) * 0.4);
 check('120.6 only heating: no question', LC.standard({ ...dwelling, hvac: { heatSrc: { furnace: true } }, hvHeat: [{ va: 5000 }] }).provisional.length, 0);
-const pcs = evPcs => LC.standard({ ...dwelling, evPcs, evse: [{ name: 'EV', va: 11520, setpoint: 7680 }] });
+const pcs = evPcs => LC.standard({ ...dwelling, evPcs, evOverload: 'no', evse: [{ name: 'EV', va: 11520, setpoint: 7680 }] });
 check('120.7 chargers-only system: setpoint used', evLine(pcs('ctl')), 7680);
 check('120.7 chargers-only system: not provisional', pcs('ctl').provisional.length, 0);
 check('120.7 system also monitoring other loads: nameplate used', evLine(pcs('mixed')), 11520);
@@ -233,7 +233,7 @@ const d2b = { sqft: 1500, sa: 2, laundry: 1, cookCombine: false,
   cooking: [{ name: 'Wall oven', kw: 4 }, { name: 'Wall oven', kw: 4 }, { name: 'Cooktop', kw: 5.1 }],
   dryers: [{ name: 'Dryer', va: 5000 }],
   appliances: [{ name: 'Water heater', va: 4500, v240: true }, { name: 'Dishwasher', va: 1200 }],
-  hvac: { heatSrc: { space: true }, together: 'interlock' }, hvSpace: [{ name: 'Bath heater', qty: 1, va: 1540 }],
+  hvac: { heatSrc: { space: true }, together: 'interlock', togetherNote: 'One thermostat' }, hvSpace: [{ name: 'Bath heater', qty: 1, va: 1540 }],
   hvCool: [{ name: 'Room A/C', qty: 6, va: 1680 }], hvAir: [] };
 const d2bO = LC.optional(d2b);
 check('D2(b) general connected load 31,300 VA', d2bO.lines.filter(l => l.sub).reduce((t, l) => t + l.va, 0), 31300);
@@ -251,10 +251,10 @@ check('D2(b) neutral balanced part 13,118.5 VA (printed 14,315 less the 1,200 VA
 check('D2(b) neutral with the dishwasher on one 120 V leg (calculator method)', d2bN.amps, 65);
 
 // Round 9 review (GPT on 6405f0d)
-const stor = together => ({ ...dwelling, hvac: { heatSrc: { storage: true }, together }, hvStore: [{ name: 'ETS', qty: 1, va: 8000 }], hvCool: [{ name: 'AC', qty: 1, va: 9600 }] });
+const stor = together => ({ ...dwelling, hvac: { heatSrc: { storage: true }, together, togetherNote: 'Basis' }, hvStore: [{ name: 'ETS', qty: 1, va: 8000 }], hvCool: [{ name: 'AC', qty: 1, va: 9600 }] });
 check('Optional: storage + cooling together is provisional', LC.optional(stor('yes')).provisional.some(r => /not one 120\.82\(C\) option/.test(r)), true);
 check('Optional: storage + cooling together keeps the combined estimate', LC.optional(stor('yes')).lines.find(l => l.ref === '120.82(C)').va, 17600);
-check('Optional: storage + cooling together shows the 120.82(C)-only figure', LC.optional(stor('yes')).warn.some(w => /largest option alone gives/.test(w)), true);
+check('Optional: storage + cooling together shows the 120.82(C)-only figure', LC.optional(stor('yes')).warn.some(w => w.includes('largest single 120.82(C) option is 9,600 VA, giving 17,800 VA')), true);
 check('Optional: storage + cooling, interlocked, is final', LC.optional(stor('interlock')).provisional.length, 0);
 check('Existing: heating and cooling together is provisional', LC.existing(stor('yes')).provisional.some(r => /not the 120\.83 comparison/.test(r)), true);
 check('Existing: combined case shows the 120.83-only figure', LC.existing(stor('yes')).warn.some(w => /120\.83 comparison alone gives/.test(w)), true);
@@ -277,21 +277,57 @@ const bbKey = { ...dwelling, hvac: { heatSrc: { space: true }, ctrlUnits: 4 }, h
 check('Confirmed count for the same heaters: 40%', LC.optional(bbKey).lines.find(l => l.ref === '120.82(C)').va, 4000);
 check('Confirmed count goes stale when heaters change: 65%', LC.optional({ ...bbKey, hvSpace: [{ name: 'BB', qty: 5, va: 2500 }] }).lines.find(l => l.ref === '120.82(C)').va, 0.65 * 12500);
 check('Legacy space-heater count carried as a suggestion', LC.normHeat({ hvac: { heatType: 'space', heat: 9000, units: 5 } }).hvac.ctrlFrom, 'legacy');
-const share = evShare => LC.standard({ ...dwelling, evPcs: 'ctl', evShare, evse: [{ name: 'EV', qty: 2, va: 11520, setpoint: 7680 }] });
+const share = evShare => LC.standard({ ...dwelling, evPcs: 'ctl', evOverload: 'no', evShare, evse: [{ name: 'EV', qty: 2, va: 11520, setpoint: 7680 }] });
 check('Shared limit, unanswered: each counted, provisional', [evLine(share('')), share('').provisional.some(r => /share one/.test(r))].join(), '15360,true');
 check('Shared limit: counted once', evLine(share('group')), 7680);
 check('Each charger its own limit: counted per charger', evLine(share('each')), 15360);
 check('Shared or each answered: not provisional', share('group').provisional.length, 0);
-const oc = evOcpd => LC.standard({ ...dwelling, evPcs: 'ctl', evOcpd, evse: [{ name: 'EV', va: 11520, setpoint: 9600 }] });
+const oc = evOcpd => LC.standard({ ...dwelling, evPcs: 'ctl', evOverload: 'yes', evOcpd, evse: [{ name: 'EV', va: 11520, setpoint: 9600 }] });
 check('Setting 40 A on a 50 A monitored device: 80% OK', oc(50).provisional.length, 0);
 check('Setting 40 A on a 40 A monitored device: over 80%, provisional', oc(40).provisional.some(r => /80% of the monitored/.test(r)), true);
-check('No monitored device entered: asks for it', oc('').warn.some(w => /80% of the overcurrent device/.test(w)), true);
+check('No monitored device entered: asks for it, provisional', [oc('').warn.some(w => /enter the rating of the overcurrent device/.test(w)), oc('').provisional.some(r => /Enter the overcurrent device/.test(r))].join(), 'true,true');
+
+// Round 10 (GPT review of 4ea7150)
+const ev2 = (o = {}) => LC.standard({ ...dwelling, evPcs: 'ctl', evOverload: 'yes', evOcpd: 50, evse: [{ name: 'EV 1', va: 11520, setpoint: 7680 }, { name: 'EV 2', va: 11520, setpoint: 7680 }], ...o });
+check('PCS: two 32 A settings on one 50 A device add to 64 A, over 80%, provisional', [ev2().warn.some(w => /add up to 64 A on the 50 A monitored device/.test(w)), ev2().provisional.some(r => /add up to more than 80%/.test(r))].join(), 'true,true');
+check('PCS: two 32 A settings on an 80 A device: final', ev2({ evOcpd: 80 }).provisional.length, 0);
+check('PCS: a row of 2 shared by the row counts the setting once', LC.standard({ ...dwelling, evPcs: 'ctl', evOverload: 'yes', evOcpd: 50, evShare: 'group', evse: [{ name: 'EV', qty: 2, va: 11520, setpoint: 7680 }] }).provisional.length, 0);
+check('PCS: a row of 2, each its own limit, counts it twice (64 A on 50 A)', LC.standard({ ...dwelling, evPcs: 'ctl', evOverload: 'yes', evOcpd: 50, evShare: 'each', evse: [{ name: 'EV', qty: 2, va: 11520, setpoint: 7680 }] }).provisional.some(r => /more than 80%/.test(r)), true);
+check('PCS: device rating "50abc" is not accepted', [oc('50abc').provisional.some(r => /not a whole number of amps/.test(r)), oc('50abc').warn.some(w => /"50abc" is not a whole number/.test(w))].join(), 'true,true');
+check('PCS: overload protection unanswered: provisional', ev2({ evOverload: '' }).provisional.some(r => /provides overload protection/.test(r)), true);
+check('PCS: no overload protection: no 80% check, final', ev2({ evOverload: 'no', evOcpd: '' }).provisional.length, 0);
+check('PCS: setpoints still used with no overload protection', evLine(ev2({ evOverload: 'no' })), 15360);
+const nb = (together, togetherNote) => ({ ...dwelling, hvac: { heatSrc: { furnace: true }, together, togetherNote }, hvHeat: [{ name: 'F', va: 10000 }], hvCool: [{ name: 'AC', va: 9600 }] });
+check('120.6 No without a basis: provisional', LC.standard(nb('unlikely', '')).provisional.some(r => /Record the basis/.test(r)), true);
+check('120.6 No without a basis: interlock too', LC.standard(nb('interlock', '  ')).provisional.some(r => /Record the basis/.test(r)), true);
+check('120.6 No with a basis: final', LC.standard(nb('unlikely', 'Owner uses one or the other; AHJ finding')).provisional.length, 0);
+const nbOld = nb('interlock', 'One thermostat'); nbOld.hvac.togetherKey = LC.hvKey(nbOld); nbOld.hvac.noteKey = LC.hvKey(nbOld);
+const nbNew = { ...nbOld, hvCool: [{ name: 'AC', va: 12000 }] }; nbNew.hvac = { ...nbOld.hvac, togetherKey: LC.hvKey(nbNew) };
+check('120.6 basis written for other equipment does not count after re-answering', LC.standard(nbNew).provisional.some(r => /Record the basis/.test(r)), true);
+const kq = (o) => LC.hvKey({ ...dwelling, hvac: { heatSrc: { furnace: true } }, hvHeat: [{ name: 'F', va: 10000 }], hvCool: [{ name: 'AC', va: 9600 }], ...o });
+check('Fingerprint: VA change asks again', kq({ hvCool: [{ name: 'AC', va: 9000 }] }) !== kq(), true);
+check('Fingerprint: Qty change asks again', kq({ hvCool: [{ name: 'AC', qty: 2, va: 9600 }] }) !== kq(), true);
+check('Fingerprint: replacement under another name asks again', kq({ hvCool: [{ name: 'New AC', va: 9600 }] }) !== kq(), true);
+check('Fingerprint: interlock change asks again', kq({ hvac: { heatSrc: { furnace: true }, interlock: true } }) !== kq(), true);
+check('Fingerprint: rows of an unticked source are ignored', kq({ hvSpace: [{ name: 'Old', va: 1500 }] }) === kq(), true);
+const hpY = sep => LC.standard({ ...dwelling, hvac: { heatSrc: { heatpump: true }, together: 'yes', hpCoolSeparate: sep }, hvComp: [{ name: 'HP', va: 4500 }], hvCool: [{ name: 'HP cooling', va: 4000 }] });
+check('Heat pump heating + cooling counted together: provisional until cooling is confirmed separate', hpY(false).provisional.some(r => /separate from the heat pump/.test(r)), true);
+check('Heat pump with separate cooling confirmed: final', hpY(true).provisional.length, 0);
+const mixO = LC.optional({ ...dwelling, hvac: { heatSrc: { furnace: true, storage: true }, together: 'yes' }, hvHeat: [{ name: 'F', va: 10000 }], hvStore: [{ name: 'ETS', va: 8000 }], hvCool: [{ name: 'AC', va: 9600 }] });
+check('Optional mixed heat + cooling: comparison is the largest single option (9,600 A/C), not a sum', mixO.warn.some(w => w.includes('largest single 120.82(C) option is 9,600 VA')), true);
+check('Optional mixed heat + cooling: line labeled a planning estimate', mixO.lines.find(l => l.ref === '120.82(C)').label, 'Heating / A/C (planning estimate, not one 120.82(C) option)');
+check('Optional single option: line still says largest option', LC.optional(stor('interlock')).lines.find(l => l.ref === '120.82(C)').label, 'Heating / A/C (largest option)');
 check('Also-other-loads with no setpoint: labeled nameplate only', LC.standard({ ...dwelling, evPcs: 'mixed', evse: [{ name: 'EV', va: 11520 }] }).warn.some(w => /no load-management credit/.test(w)), true);
 check('Existing leg wording: actual panel legs', LC.legBasis({ items: 1, est: 0, set: 1 }, true), 'actual panel legs as entered');
 const xl9 = parseInputsV2([IN_HDR, row({ ID: 'dw.sqft', Value: 2000 }), row({ ID: 'ev.pcs', Value: 'Chargers only?' }), row({ ID: 'hv.ctrlUnits', Value: '4xyz' }), row({ ID: 'hv.together', Value: 'No: interlock or controls' })], null);
 check('Excel: inexact PCS choice is read as None', xl9.evPcs, '');
 check('Excel: invalid unit count kept as entered (not 4)', xl9.hvac.ctrlUnits, '4xyz');
 check('Excel: 120.6 answer read', xl9.hvac.together, 'interlock');
+check('Excel: an answer without its equipment record is asked again', [xl9.hvac.togetherKey, xl9.hvac.ctrlKey].join(), '!sheet,!sheet');
+const xk = parseInputsV2([IN_HDR, row({ ID: 'dw.sqft', Value: 2000 }), row({ ID: 'hv.together', Value: 'Yes' }), row({ ID: 'hv.togetherKey', Value: 'v2:abc' }), row({ ID: 'ev.ocpd', Value: '50abc' }), row({ ID: 'ev.overload', Value: 'Yes' })], null);
+check('Excel: equipment record read back', xk.hvac.togetherKey, 'v2:abc');
+check('Excel: device rating kept as entered (not 50)', xk.evOcpd, '50abc');
+check('Excel: overload answer read', xk.evOverload, 'yes');
 
 for (const method of ['standard', 'optional', 'existing']) {
   for (const sqft of [500, 1499, 1500, 1501, 2000, 3250, 7000]) {
