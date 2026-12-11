@@ -2,28 +2,77 @@
 
 **For:** another AI reviewer (GPT or similar) checking work done by Claude.
 **Date:** 2026-12-11
-**Repo:** `leeatvision/load-calc`. Rounds up to 8 (and the input commas) are merged to `main` at `1d2221a` and deployed to GitHub Pages. Round 9 is on branch `claude/relaxed-newton-qqsoqx` until the user approves the merge.
+**Repo:** `leeatvision/load-calc`. Everything through round 9 is merged to `main` at **`6405f0d`** and deployed to GitHub Pages. **Review this commit.**
 **App file:** `index.html`, a single page holding both the calculation engine and the UI. `scripts/build.mjs` fills in brand placeholders and writes `_site/`.
 **Round 1:** your first review produced the findings listed in Section 3. Rounds 2 and 3 added the service neutral and the existing-dwelling method. **Round 4** answers your round-3 findings; see the round-3 table at the end of Section 3. **Round 5** answers your review of `bf17fb3`; see the round-5 table at the end of Section 3. **Round 6** is GPT's own closeout of its consolidated audit of `6f89623` (GPT wrote the code; Claude applied it, reviewed it and fixed two problems); see the round-6 table at the end of Section 3, `CLOSEOUT-review.md`, and the regression suite `load-calc-audit.mjs` in the repo. **Round 7** (Claude, at the user's request): several electric heat sources in one house instead of one heat type, and a phone layout fix; see the round-7 table at the end of Section 3, followed by GPT's round-7 closeout (two fixes) and, in Section 7a, the list of code-book checks. **Round 8:** those checks were made against the NFPA 70-2026 text (read by ChatGPT through NFPA's free-access viewer, since Claude has no access) and the rulings are implemented; see the round-8 table at the end of Section 3 and the ruling column in Section 7a. **Round 9** answers GPT's review of `1d2221a` (four permit-use gaps and wording); see the round-9 table at the end of Section 3. Sections 4 to 9 and the appendix are updated to the current code. **Code edition: everything is calculated per NFPA 70-2026 (NEC 2026), Article 120.**
 
 ---
 
-## 1. What you are being asked to do
+## 1. What you are being asked to do (round 9 review)
 
-Please check these independently. Don't take Claude's conclusions on trust.
+Please review **round 9** at `6405f0d` independently. Don't take Claude's conclusions on trust. Round 9 answers your review of `1d2221a`; each finding and what was done is in the **round-9 table at the end of Section 3**. Earlier rounds were reviewed before and are background.
 
-1. **Code compliance.** Does the calculator apply the **2026 NEC, Article 120** correctly for a **one-family dwelling on a 120/240 V single-phase service**? There are three methods: **Standard** (Part III), **Optional** (120.82) and **Existing dwelling** (120.83). There's also a **service neutral** calculation (120.61).
-2. **Round-1 dispositions.** For each of your round-1 findings in Section 3, was it fixed correctly, and do you accept the decisions where Claude disagreed?
-3. **Code correctness.** Look for bugs in the new code: the existing-dwelling method, the neutral, the motor-allowance comparison, the Excel columns and the phone layout.
+The user is an electrical contractor in **Colorado** (NEC 2026 in force since Aug 1, 2026). The calculator covers a **one-family dwelling on a 120/240 V single-phase service**: **Standard** (Part III), **Optional** (120.82), **Existing dwelling** (120.83) and the **service neutral** (120.61).
 
-The user is an electrical contractor in **Colorado**.
+**Please check:**
 
-Please report findings as follows:
-- **Code issues:** cite the NEC section, say what the app does, say what it should do, and give a worked example.
-- **Bugs:** give the input that triggers it, the expected result and the actual result.
+1. **R9-1, 120.6 question.** Heating and cooling count as noncoincident only when the user answers "No" to "Can heating and cooling run at the same time?". Unanswered means only the larger counts, and the result is provisional. "Yes" counts both.
+   - Is "provisional until answered" the right default, or should unanswered count both?
+   - With "Yes", is the combination right in each method?
+     - Standard and Existing: every heating mode also carries the cooling. The air handler is counted once. The 25% motor allowance comes from that mode's motors.
+     - Optional: the heating option plus cooling at 100%.
+   - Should "No" need anything more, such as a note of the controls?
+2. **R9-2, separately controlled units.** Optional takes 40% only when four or more units (thermostats) are entered; otherwise 65%. Old jobs whose heat type was "separately controlled space heaters" carry that unit count into the new field.
+   - Is that carry-over acceptable?
+   - Should the count also cap at the number of pieces of equipment?
+3. **R9-3, 120.53.** Old jobs with the one-time confirmation now open with no rows ticked, at 100%, with a prompt. Is that enough?
+4. **R9-4, 120.7.** There are three choices: none or not known, a listed system controlling only the chargers, or a system that also monitors other loads.
+   - Setpoints are used only for the second.
+   - The third uses nameplate and is marked for manual review.
+   - Does the chargers-only case correctly allow the setting to replace the nameplate under 120.7?
+   - Is anything needed for a chargers-only system that controls several chargers to one shared limit? Today the user enters each row's setting.
+5. **R9-5, legs.** Is the "legs as entered / legs estimated for N of M" wording on the neutral line clear enough for a permit reviewer? It appears on the screen, in the PDF notes and in the Excel note.
+6. **Regressions.** Anything round 9 broke. Areas to look at:
+   - Excel import and export: the new rows `hv.together`, `hv.ctrlUnits` and `ev.pcs`; an old `ev.ems` row is read and ignored.
+   - Old saves.
+   - The phone layout: two new HVAC fields and the EV select.
+
+**Cases to try.** All are covered in `load-calc-audit.mjs`:
+
+| Case | Expected |
+|---|---|
+| 2,000 ft², furnace 10,000 VA, A/C 9,600 VA, question unanswered | Provisional in all three methods |
+| Same, "No" | Standard 16,925 VA, 100 A (cooling + 25% motor governs). Optional 17,800 VA |
+| Same, "Yes" | Standard 26,925 VA, 125 A. Optional 24,300 VA (6,500 + 9,600 + general load) |
+| Optional, four 2,500 VA baseboards, units blank or 1 | 6,500 VA, with a note about the units field |
+| Same, 4 units entered | 4,000 VA |
+| Old save: global 120.53 Yes, four 600 VA appliances | 2,400 VA at 100% and a prompt to tick each row |
+| EV 11,520 VA, setpoint 7,680, chargers-only system | 7,680 VA |
+| Same, system also monitors other loads | 11,520 VA, provisional (manual review) |
+| Room A/C 1,400 VA at 120 V on Auto | Auto-leg note; neutral says "legs estimated" |
+| Annex D D1(a), D1(b), D2(a), D2(b), D2(c) | Unchanged (Section 9a) |
+
+**To run the checks:**
+
+```bash
+node load-calc-audit.mjs index.html
+```
+
+It should print 250/250.
+
+**Still not modeled (provisional or flagged, by design):**
+- whole-service or shared power control systems (Annex D15);
+- zone-by-zone heating and cooling;
+- interlocks across several heat-pump systems;
+- cooking past 12 units in a Table 120.55 column;
+- loads over 600 A.
+
+**How to report:**
+- **Code issues:** cite the NEC section, say what the app does and what it should do, and give a worked example.
+- **Bugs:** give the input, the expected result and the actual result.
 - Label each finding **must fix**, **should fix** or **note**.
 
-Section 10 has the full calculation engine source. The UI and Excel code is in the repo (`index.html`, at the commit in Section 2).
+Section 10 has the full calculation engine source. The UI and Excel code is in `index.html` at `6405f0d`.
 
 ---
 
@@ -47,7 +96,7 @@ Section 10 has the full calculation engine source. The UI and Excel code is in t
 | `0293eec`, `f219244` | Round-7 handoff fixes; round-7 closeout (converted 120 V heater totals, invalid Yes/No cells, 186 checks, code-book checklist). |
 | `82aa072`, `e44dfe3` | **Round 8**: NFPA 70-2026 code-book rulings C1–C13 implemented (Section 3, round-8 table); Annex D2(b) regression. |
 | `1d2221a` | Thousands separators in VA, setpoint and floor-area inputs. |
-| (branch) | **Round 9**: GPT review of `1d2221a` (Section 3, round-9 table). |
+| `6405f0d` | **Round 9**: GPT review of `1d2221a` (Section 3, round-9 table). |
 
 ---
 
