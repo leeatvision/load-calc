@@ -33,7 +33,7 @@ check('example Optional VA', LC.optional(demo).total, 45100);
 check('example Existing VA', LC.existing(demo).total, 31512);
 const cool = { va: 2400, v240: false };
 check('Standard evaluates heavier leg in all modes', LC.standard({
-  ...dwelling, hvac: { heatType: 'furnace' }, hvHeat: [{ va: 5000 }],
+  ...dwelling, hvac: { heatType: 'furnace', together: 'interlock' }, hvHeat: [{ va: 5000 }],
   hvCool: [cool], other: [{ va: 13575, v240: true }],
 }).service, 110);
 check('Neutral can peak in a different mode', LC.standard({
@@ -44,7 +44,7 @@ check('Existing catches a split-leg overload in its selected mode', LC.existing(
   other: [{ va: 36850, v240: true }, { va: 2400, v240: false, leg: 'A' }, { va: 100, v240: true, isNew: true }],
 }).existing.ok, false);
 const otherMode = LC.existing({
-  ...dwelling, existSvc: 100, hvac: { heatType: 'none', together: 'no' },
+  ...dwelling, existSvc: 100, hvac: { heatType: 'none', together: 'interlock' },
   hvCool: [{ va: 11000, v240: true }],
   hvSpace: [{ va: 5000, v240: false, isNew: true, leg: 'A' }],
   other: [{ va: 28250, v240: true }],
@@ -122,7 +122,7 @@ check('Invalid voltage flag cannot silently turn 48 A at 240 V into 5,760 VA',
 // Round 7: several electric heat sources
 const SRC = o => ({ heatpump: false, furnace: false, storage: false, space: false, ...o });
 const heatLine = r => r.lines.find(l => /120\.51|120\.82\(C\)/.test(l.ref)).va;
-const mixed = { ...dwelling, hvac: { heatSrc: SRC({ heatpump: true, furnace: true, space: true }) },
+const mixed = { ...dwelling, hvac: { heatSrc: SRC({ heatpump: true, furnace: true, space: true }), together: 'interlock' },
   hvComp: [{ va: 5760 }], hvSupp: [{ va: 10000 }], hvHeat: [{ va: 5000 }], hvSpace: [{ va: 1500, qty: 2 }],
   hvCool: [{ va: 5760 }], hvAir: [{ va: 1200 }] };
 check('Mixed sources: Standard heating adds every ticked source', heatLine(LC.standard(mixed)), 24960);
@@ -155,7 +155,7 @@ check('Valid heat-source Yes is read', okJob.hvac.heatSrc.heatpump, true);
 check('Valid heat-source Yes is not flagged', LC.standard(okJob).provisional.length, 0);
 
 // Round 8: NFPA 70-2026 code-book rulings
-const evLine = r => (r.lines.find(l => l.ref === '120.57') || { va: 0 }).va;
+const evLine = r => r.lines.filter(l => l.ref === '120.57').reduce((a, l) => a + l.va, 0);
 check('Blank EV row is a placeholder, not a charger', evLine(LC.standard({ ...dwelling, evse: [{ name: '', va: '' }] })), 0);
 check('EV charger with no nameplate uses 7,200 VA', evLine(LC.standard({ ...dwelling, evse: [{ name: 'Garage', va: '' }] })), 7200);
 check('EV charger uses its nameplate below 7,200 VA', evLine(LC.standard({ ...dwelling, evse: [{ name: 'Garage', va: 3840 }] })), 3840);
@@ -196,7 +196,7 @@ check('Optional: furnace + space heaters is not provisional',
   optHeat({ hvac: { heatSrc: { furnace: true, space: true } }, hvHeat: [{ name: 'F', qty: 1, va: 10000 }], hvSpace: [{ name: 'S', qty: 3, va: 1000 }] }).provisional.length, 0);
 check('Optional: heat pump + thermal storage is provisional (different alternatives)',
   optHeat({ hvac: { heatSrc: { heatpump: true, storage: true } }, hvComp: [{ name: 'HP', qty: 1, va: 5000 }], hvStore: [{ name: 'T', qty: 1, va: 8000 }] }).provisional.some(r => /Mixed heat/.test(r)), true);
-const exSel = LC.existing({ ...dwelling, other: [{ va: 8000, v240: true }], hvac: { heatSrc: { furnace: true } }, hvHeat: [{ name: 'F', qty: 1, va: 5000, isNew: true }], hvCool: [{ name: 'AC', qty: 1, va: 6000 }] });
+const exSel = LC.existing({ ...dwelling, other: [{ va: 8000, v240: true }], hvac: { heatSrc: { furnace: true }, together: 'interlock' }, hvHeat: [{ name: 'F', qty: 1, va: 5000, isNew: true }], hvCool: [{ name: 'AC', qty: 1, va: 6000 }] });
 check('Existing: larger connected load (cooling) is used', exSel.total, 8000 + (4000 + 4500 + 8000 + 6000 - 8000) * 0.4);
 check('Existing: mode with a larger result is flagged', exSel.warn.some(w => /larger connected heating or cooling load/.test(w)), true);
 check('Existing service check: 120 V load without a leg is provisional',
@@ -210,10 +210,10 @@ const hc = together => ({ ...dwelling, hvac: { heatSrc: { furnace: true }, toget
 check('120.6 unanswered: provisional', LC.standard(hc(undefined)).provisional.some(r => /run at the same time/.test(r)), true);
 check('120.6 unanswered: Optional provisional too', LC.optional(hc(undefined)).provisional.some(r => /run at the same time/.test(r)), true);
 check('120.6 unanswered: Existing provisional too', LC.existing(hc(undefined)).provisional.some(r => /run at the same time/.test(r)), true);
-check('120.6 answered No: not provisional', LC.standard(hc('no')).provisional.length, 0);
-check('120.6 No: only the larger counts (Standard; cooling + 25% motor beats heat)', hvac(LC.standard(hc('no'))), 9600);
+check('120.6 answered No: not provisional', LC.standard(hc('interlock')).provisional.length, 0);
+check('120.6 No: only the larger counts (Standard; cooling + 25% motor beats heat)', hvac(LC.standard(hc('interlock'))), 9600);
 check('120.6 Yes: heating and cooling both count (Standard)', hvac(LC.standard(hc('yes'))), 19600);
-check('120.6 Yes: Standard service rises', LC.standard(hc('yes')).service > LC.standard(hc('no')).service, true);
+check('120.6 Yes: Standard service rises', LC.standard(hc('yes')).service > LC.standard(hc('interlock')).service, true);
 check('120.6 Yes: Optional adds cooling to heating', LC.optional(hc('yes')).lines.find(l => l.ref === '120.82(C)').va, 0.65 * 10000 + 9600);
 check('120.6 Yes: Existing counts both', LC.existing(hc('yes')).total, 8000 + (4000 + 4500 + 10000 + 9600 - 8000) * 0.4);
 check('120.6 only heating: no question', LC.standard({ ...dwelling, hvac: { heatSrc: { furnace: true } }, hvHeat: [{ va: 5000 }] }).provisional.length, 0);
@@ -233,7 +233,7 @@ const d2b = { sqft: 1500, sa: 2, laundry: 1, cookCombine: false,
   cooking: [{ name: 'Wall oven', kw: 4 }, { name: 'Wall oven', kw: 4 }, { name: 'Cooktop', kw: 5.1 }],
   dryers: [{ name: 'Dryer', va: 5000 }],
   appliances: [{ name: 'Water heater', va: 4500, v240: true }, { name: 'Dishwasher', va: 1200 }],
-  hvac: { heatSrc: { space: true }, together: 'no' }, hvSpace: [{ name: 'Bath heater', qty: 1, va: 1540 }],
+  hvac: { heatSrc: { space: true }, together: 'interlock' }, hvSpace: [{ name: 'Bath heater', qty: 1, va: 1540 }],
   hvCool: [{ name: 'Room A/C', qty: 6, va: 1680 }], hvAir: [] };
 const d2bO = LC.optional(d2b);
 check('D2(b) general connected load 31,300 VA', d2bO.lines.filter(l => l.sub).reduce((t, l) => t + l.va, 0), 31300);
@@ -249,6 +249,49 @@ check('D2(b) not provisional', d2bO.provisional.length, 0);
 const d2bN = LC.standard(d2b).neutral;
 check('D2(b) neutral balanced part 13,118.5 VA (printed 14,315 less the 1,200 VA dishwasher, 3.5 VA rounding)', d2bN.bal, 13118.5);
 check('D2(b) neutral with the dishwasher on one 120 V leg (calculator method)', d2bN.amps, 65);
+
+// Round 9 review (GPT on 6405f0d)
+const stor = together => ({ ...dwelling, hvac: { heatSrc: { storage: true }, together }, hvStore: [{ name: 'ETS', qty: 1, va: 8000 }], hvCool: [{ name: 'AC', qty: 1, va: 9600 }] });
+check('Optional: storage + cooling together is provisional', LC.optional(stor('yes')).provisional.some(r => /not one 120\.82\(C\) option/.test(r)), true);
+check('Optional: storage + cooling together keeps the combined estimate', LC.optional(stor('yes')).lines.find(l => l.ref === '120.82(C)').va, 17600);
+check('Optional: storage + cooling together shows the 120.82(C)-only figure', LC.optional(stor('yes')).warn.some(w => /largest option alone gives/.test(w)), true);
+check('Optional: storage + cooling, interlocked, is final', LC.optional(stor('interlock')).provisional.length, 0);
+check('Existing: heating and cooling together is provisional', LC.existing(stor('yes')).provisional.some(r => /not the 120\.83 comparison/.test(r)), true);
+check('Existing: combined case shows the 120.83-only figure', LC.existing(stor('yes')).warn.some(w => /120\.83 comparison alone gives/.test(w)), true);
+check('Existing: combined case is not labeled as the larger connected load', LC.existing(stor('yes')).lines.some(l => /has the larger connected load/.test(l.detail || '')), false);
+check('120.6 unanswered counts both (preview)', hvac(LC.standard(hc(undefined))), 19600);
+check('120.6 "unlikely" finding counts the larger', hvac(LC.standard(hc('unlikely'))), 9600);
+check('120.6 old "no" answer is not accepted', LC.standard(hc('no')).provisional.some(r => /run at the same time/.test(r)), true);
+const hcKey = { ...hc('interlock') }; hcKey.hvac = { ...hcKey.hvac, togetherKey: LC.hvKey(hcKey) };
+check('120.6 answer for the same equipment holds', LC.standard(hcKey).provisional.length, 0);
+check('120.6 answer goes stale when equipment changes', LC.standard({ ...hcKey, hvCool: [{ va: 12000 }] }).provisional.some(r => /changed after the 120\.6 answer/.test(r)), true);
+check('120.6 stale answer counts both', hvac(LC.standard({ ...hcKey, hvCool: [{ va: 12000 }] })), 22000);
+const furn = ctrlUnits => LC.optional({ ...dwelling, hvac: { heatSrc: { furnace: true }, ctrlUnits }, hvHeat: [{ name: 'F', qty: 1, va: 10000 }] });
+for (const bad of [4, '4.5', '4x', '0', 'four']) check(`One furnace, count ${JSON.stringify(bad)}: 65%`, furn(bad).lines.find(l => l.ref === '120.82(C)').va, 6500);
+check('One furnace, count 4: provisional (more than the equipment)', furn(4).provisional.some(r => /Separately controlled units entry/.test(r)), true);
+check('Count 4.5: provisional', furn('4.5').provisional.some(r => /Separately controlled units entry/.test(r)), true);
+const bb = extra => LC.optional({ ...dwelling, hvac: { heatSrc: { space: true }, ctrlUnits: 4, ...extra }, hvSpace: [{ name: 'BB', qty: 4, va: 2500 }] });
+check('Migrated count is a suggestion: 65%', bb({ ctrlFrom: 'legacy' }).lines.find(l => l.ref === '120.82(C)').va, 6500);
+check('Migrated count asks for confirmation', bb({ ctrlFrom: 'legacy' }).warn.some(w => /carried over from an older file/.test(w)), true);
+const bbKey = { ...dwelling, hvac: { heatSrc: { space: true }, ctrlUnits: 4 }, hvSpace: [{ name: 'BB', qty: 4, va: 2500 }] }; bbKey.hvac.ctrlKey = LC.heatKey(bbKey);
+check('Confirmed count for the same heaters: 40%', LC.optional(bbKey).lines.find(l => l.ref === '120.82(C)').va, 4000);
+check('Confirmed count goes stale when heaters change: 65%', LC.optional({ ...bbKey, hvSpace: [{ name: 'BB', qty: 5, va: 2500 }] }).lines.find(l => l.ref === '120.82(C)').va, 0.65 * 12500);
+check('Legacy space-heater count carried as a suggestion', LC.normHeat({ hvac: { heatType: 'space', heat: 9000, units: 5 } }).hvac.ctrlFrom, 'legacy');
+const share = evShare => LC.standard({ ...dwelling, evPcs: 'ctl', evShare, evse: [{ name: 'EV', qty: 2, va: 11520, setpoint: 7680 }] });
+check('Shared limit, unanswered: each counted, provisional', [evLine(share('')), share('').provisional.some(r => /share one/.test(r))].join(), '15360,true');
+check('Shared limit: counted once', evLine(share('group')), 7680);
+check('Each charger its own limit: counted per charger', evLine(share('each')), 15360);
+check('Shared or each answered: not provisional', share('group').provisional.length, 0);
+const oc = evOcpd => LC.standard({ ...dwelling, evPcs: 'ctl', evOcpd, evse: [{ name: 'EV', va: 11520, setpoint: 9600 }] });
+check('Setting 40 A on a 50 A monitored device: 80% OK', oc(50).provisional.length, 0);
+check('Setting 40 A on a 40 A monitored device: over 80%, provisional', oc(40).provisional.some(r => /80% of the monitored/.test(r)), true);
+check('No monitored device entered: asks for it', oc('').warn.some(w => /80% of the overcurrent device/.test(w)), true);
+check('Also-other-loads with no setpoint: labeled nameplate only', LC.standard({ ...dwelling, evPcs: 'mixed', evse: [{ name: 'EV', va: 11520 }] }).warn.some(w => /no load-management credit/.test(w)), true);
+check('Existing leg wording: actual panel legs', LC.legBasis({ items: 1, est: 0, set: 1 }, true), 'actual panel legs as entered');
+const xl9 = parseInputsV2([IN_HDR, row({ ID: 'dw.sqft', Value: 2000 }), row({ ID: 'ev.pcs', Value: 'Chargers only?' }), row({ ID: 'hv.ctrlUnits', Value: '4xyz' }), row({ ID: 'hv.together', Value: 'No: interlock or controls' })], null);
+check('Excel: inexact PCS choice is read as None', xl9.evPcs, '');
+check('Excel: invalid unit count kept as entered (not 4)', xl9.hvac.ctrlUnits, '4xyz');
+check('Excel: 120.6 answer read', xl9.hvac.together, 'interlock');
 
 for (const method of ['standard', 'optional', 'existing']) {
   for (const sqft of [500, 1499, 1500, 1501, 2000, 3250, 7000]) {
