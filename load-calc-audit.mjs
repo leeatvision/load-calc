@@ -18,7 +18,7 @@ const { LC, example, parseInputsV2, IN_HDR } = runInNewContext(source);
 
 const dwelling = { sqft: 2000, laundry: 1 };
 const applianceDemand = result => result.lines.find(row => row.ref === '120.53').va;
-const hvac = result => result.lines.find(row => row.ref === '120.51 / 120.60').va;
+const hvac = result => result.lines.find(row => row.ref === '120.51 / 120.6').va;
 let failed = 0, checks = 0;
 function check(label, actual, expected) {
   checks++;
@@ -41,7 +41,7 @@ check('Neutral can peak in a different mode', LC.standard({
 }).neutral.amps, 46);
 check('Existing catches a split-leg overload in its selected mode', LC.existing({
   ...dwelling, existSvc: 100,
-  other: [{ va: 36850, v240: true }, { va: 2400, v240: false }, { va: 100, v240: true, isNew: true }],
+  other: [{ va: 36850, v240: true }, { va: 2400, v240: false, leg: 'A' }, { va: 100, v240: true, isNew: true }],
 }).existing.ok, false);
 const otherMode = LC.existing({
   ...dwelling, existSvc: 100, hvac: { heatType: 'none' },
@@ -153,6 +153,55 @@ const okJob = parseInputsV2([IN_HDR, row({ ID: 'dw.sqft', Value: 2000 }), row({ 
   row({ ID: 'hvcomp', Section: 'Heating and cooling', Item: 'Heat pump', Qty: 1, Value: 5760, Unit: 'VA' })], null);
 check('Valid heat-source Yes is read', okJob.hvac.heatSrc.heatpump, true);
 check('Valid heat-source Yes is not flagged', LC.standard(okJob).provisional.length, 0);
+
+// Round 8: NFPA 70-2026 code-book rulings
+const evLine = r => (r.lines.find(l => l.ref === '120.57') || { va: 0 }).va;
+check('Blank EV row is a placeholder, not a charger', evLine(LC.standard({ ...dwelling, evse: [{ name: '', va: '' }] })), 0);
+check('EV charger with no nameplate uses 7,200 VA', evLine(LC.standard({ ...dwelling, evse: [{ name: 'Garage', va: '' }] })), 7200);
+check('EV charger uses its nameplate below 7,200 VA', evLine(LC.standard({ ...dwelling, evse: [{ name: 'Garage', va: 3840 }] })), 3840);
+check('Existing: EV with no nameplate is provisional', LC.existing({ ...dwelling, evse: [{ name: 'Garage', va: '', isNew: true }] }).provisional.some(r => /EV charger nameplate/.test(r)), true);
+check('Existing: EV with nameplate is not provisional', LC.existing({ ...dwelling, evse: [{ name: 'Garage', va: 7680, isNew: true }] }).provisional.length, 0);
+const dry = r => (r.lines.find(l => l.ref === '120.54') || { va: 0 }).va;
+check('Two dryers at 100%', dry(LC.standard({ ...dwelling, dryers: [{ name: 'D', va: 5000, qty: 2 }] })), 10000);
+check('Three dryers at 80% (Table 120.54)', dry(LC.standard({ ...dwelling, dryers: [{ name: 'D', va: 5000, qty: 3 }] })), 12000);
+check('Six dryers at 75%', dry(LC.standard({ ...dwelling, dryers: [{ name: 'D', va: 5000, qty: 6 }] })), 22500);
+check('Twelve dryers at 46%', dry(LC.standard({ ...dwelling, dryers: [{ name: 'D', va: 5000, qty: 12 }] })), 27600);
+check('Named dryer with no nameplate uses 5,000 VA', dry(LC.standard({ ...dwelling, dryers: [{ name: 'Dryer', va: '' }] })), 5000);
+check('Named dryer with no nameplate is provisional', LC.standard({ ...dwelling, dryers: [{ name: 'Dryer', va: '' }] }).provisional.some(r => /dryer has no nameplate/.test(r)), true);
+check('Blank dryer row adds nothing', dry(LC.standard({ ...dwelling, dryers: [{ name: '', va: '' }] })), 0);
+check('Optional counts a dryer with no nameplate at 5,000 VA', LC.optional({ ...dwelling, dryers: [{ name: 'Dryer', va: '' }] }).total, LC.optional({ ...dwelling, dryers: [{ name: 'Dryer', va: 5000 }] }).total);
+const ck = r => (r.lines.find(l => l.ref === 'Table 120.55') || { va: 0 }).va;
+check('Mixed cooking: Note 3 split when larger', ck(LC.standard({ ...dwelling, cooking: [{ name: 'R', kw: 12 }, { name: 'T', kw: 6 }, { name: 'O', kw: 3 }] })), 15200);
+check('Mixed cooking: Column C for all when larger', ck(LC.standard({ ...dwelling, cooking: [{ name: 'R', kw: 12 }, { name: 'O', kw: 3, qty: 5 }] })), 21000);
+check('Cooking cites Note 6 for cooktop + ovens', LC.standard({ ...dwelling, cookCombine: true, cookVerified: true, cooking: [{ name: 'T', kw: 6 }, { name: 'O', kw: 4 }] }).lines.find(l => l.ref === 'Table 120.55').detail.includes('Note 6'), true);
+const apps4 = r53 => [1, 2, 3, 4].map(i => ({ name: 'A' + i, va: 1000, r53 }));
+check('120.53: four ticked appliances at 75%', applianceDemand(LC.standard({ ...dwelling, appliances: apps4(true) })), 3000);
+check('120.53: unticked appliances at 100%', applianceDemand(LC.standard({ ...dwelling, appliances: apps4(false) })), 4000);
+check('120.53: unticked appliances get a prompt', LC.standard({ ...dwelling, appliances: apps4(false) }).warn.some(w => /Tick "500 W\+"/.test(w)), true);
+check('120.53: older saves with one confirmation still read', applianceDemand(LC.standard({ ...dwelling, rated53: true, appliances: apps4(undefined) })), 3000);
+check('120.53: three ticked of four stays at 100%', applianceDemand(LC.standard({ ...dwelling, appliances: [...apps4(true).slice(0, 3), { name: 'A4', va: 1000, r53: false }] })), 4000);
+const xl53 = parseInputsV2([IN_HDR, row({ ID: 'dw.sqft', Value: 2000 }), row({ ID: 'appliance', Section: 'Appliance', Item: 'Pump', Qty: 1, Value: 1000, Unit: 'VA', '500 W / ¼ hp (Yes/No)': 'Yes' }),
+  row({ ID: 'appliance', Section: 'Appliance', Item: 'Fan', Qty: 1, Value: 100, Unit: 'VA', '500 W / ¼ hp (Yes/No)': 'No' })], null);
+check('Excel reads the 500 W / ¼ hp column', xl53.appliances.map(a => a.r53).join(), 'true,false');
+const optHeat = s => LC.optional({ ...dwelling, ...s });
+check('Optional: furnace and space heaters are one electric space heat alternative (4 units at 40%)',
+  optHeat({ hvac: { heatSrc: { furnace: true, space: true } }, hvHeat: [{ name: 'F', qty: 1, va: 10000 }], hvSpace: [{ name: 'S', qty: 3, va: 1000 }] }).lines.find(l => /120\.82\(C\)/.test(l.ref)).va, 5200);
+check('Optional: furnace + space heaters is not provisional',
+  optHeat({ hvac: { heatSrc: { furnace: true, space: true } }, hvHeat: [{ name: 'F', qty: 1, va: 10000 }], hvSpace: [{ name: 'S', qty: 3, va: 1000 }] }).provisional.length, 0);
+check('Optional: heat pump + thermal storage is provisional (different alternatives)',
+  optHeat({ hvac: { heatSrc: { heatpump: true, storage: true } }, hvComp: [{ name: 'HP', qty: 1, va: 5000 }], hvStore: [{ name: 'T', qty: 1, va: 8000 }] }).provisional.some(r => /Mixed heat/.test(r)), true);
+const exSel = LC.existing({ ...dwelling, other: [{ va: 8000, v240: true }], hvac: { heatSrc: { furnace: true } }, hvHeat: [{ name: 'F', qty: 1, va: 5000, isNew: true }], hvCool: [{ name: 'AC', qty: 1, va: 6000 }] });
+check('Existing: larger connected load (cooling) is used', exSel.total, 8000 + (4000 + 4500 + 8000 + 6000 - 8000) * 0.4);
+check('Existing: mode with a larger result is flagged', exSel.warn.some(w => /larger connected heating or cooling load/.test(w)), true);
+check('Existing service check: 120 V load without a leg is provisional',
+  LC.existing({ ...dwelling, existSvc: 200, other: [{ name: 'Fridge', va: 800, v240: false }] }).provisional.some(r => /panel leg/.test(r)), true);
+check('Existing service check: set legs are not provisional',
+  LC.existing({ ...dwelling, existSvc: 200, other: [{ name: 'Fridge', va: 800, v240: false, leg: 'B' }] }).provisional.length, 0);
+check('Existing without a service rating: Auto legs allowed',
+  LC.existing({ ...dwelling, other: [{ name: 'Fridge', va: 800, v240: false }] }).provisional.length, 0);
+check('Standard notes the Auto-leg assumption', LC.standard({ ...dwelling, other: [{ name: 'Fridge', va: 800, v240: false }] }).warn.some(w => /^Assumption: 120 V loads/.test(w)), true);
+check('Standard notes the heating/cooling assumption', LC.standard({ ...dwelling, hvac: { heatSrc: { furnace: true } }, hvHeat: [{ va: 5000 }], hvCool: [{ va: 3000 }] }).warn.some(w => /^Assumption: heating and cooling/.test(w)), true);
+check('Shared PCS is flagged for review', LC.standard({ ...dwelling, evEms: true, evse: [{ name: 'EV', va: 11520, setpoint: 7680 }] }).warn.some(w => /not modeled/.test(w)), true);
 
 for (const method of ['standard', 'optional', 'existing']) {
   for (const sqft of [500, 1499, 1500, 1501, 2000, 3250, 7000]) {

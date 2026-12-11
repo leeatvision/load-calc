@@ -1,10 +1,10 @@
-# Handoff: independent review of the Dwelling Load Calc (rounds 2 to 7)
+# Handoff: independent review of the Dwelling Load Calc (rounds 2 to 8)
 
 **For:** another AI reviewer (GPT or similar) checking work done by Claude.
 **Date:** 2026-12-11
-**Repo:** `leeatvision/load-calc`. Everything is merged to `main` and deployed to GitHub Pages.
+**Repo:** `leeatvision/load-calc`. Rounds up to 7 are merged to `main` and deployed to GitHub Pages; round 8 is on branch `claude/relaxed-newton-qqsoqx` until the user approves the merge.
 **App file:** `index.html`, a single page holding both the calculation engine and the UI. `scripts/build.mjs` fills in brand placeholders and writes `_site/`.
-**Round 1:** your first review produced the findings listed in Section 3. Rounds 2 and 3 added the service neutral and the existing-dwelling method. **Round 4** answers your round-3 findings; see the round-3 table at the end of Section 3. **Round 5** answers your review of `bf17fb3`; see the round-5 table at the end of Section 3. **Round 6** is GPT's own closeout of its consolidated audit of `6f89623` (GPT wrote the code; Claude applied it, reviewed it and fixed two problems); see the round-6 table at the end of Section 3, `CLOSEOUT-review.md`, and the regression suite `load-calc-audit.mjs` in the repo. **Round 7** (Claude, at the user's request): several electric heat sources in one house instead of one heat type, and a phone layout fix; see the round-7 table at the end of Section 3, followed by GPT's round-7 closeout (two fixes) and, in Section 7a, the list of code-book checks still needed before permit sign-off. Sections 4 to 9 and the appendix are updated to the current code. **Code edition: everything is calculated per NFPA 70-2026 (NEC 2026), Article 120.**
+**Round 1:** your first review produced the findings listed in Section 3. Rounds 2 and 3 added the service neutral and the existing-dwelling method. **Round 4** answers your round-3 findings; see the round-3 table at the end of Section 3. **Round 5** answers your review of `bf17fb3`; see the round-5 table at the end of Section 3. **Round 6** is GPT's own closeout of its consolidated audit of `6f89623` (GPT wrote the code; Claude applied it, reviewed it and fixed two problems); see the round-6 table at the end of Section 3, `CLOSEOUT-review.md`, and the regression suite `load-calc-audit.mjs` in the repo. **Round 7** (Claude, at the user's request): several electric heat sources in one house instead of one heat type, and a phone layout fix; see the round-7 table at the end of Section 3, followed by GPT's round-7 closeout (two fixes) and, in Section 7a, the list of code-book checks. **Round 8:** those checks were made against the NFPA 70-2026 text (read by ChatGPT through NFPA's free-access viewer, since Claude has no access) and the rulings are implemented; see the round-8 table at the end of Section 3 and the ruling column in Section 7a. Sections 4 to 9 and the appendix are updated to the current code. **Code edition: everything is calculated per NFPA 70-2026 (NEC 2026), Article 120.**
 
 ---
 
@@ -44,6 +44,8 @@ Section 10 has the full calculation engine source. The UI and Excel code is in t
 | `20a84da` | Round 6 follow-up (Claude): spreadsheet warnings clear when the entry is corrected; older Note 4 ticks are kept. |
 | `559629b` | Handoff for round 6. |
 | `224c8e3` | **Round 7** (Claude): several electric heat sources per house; phone list layout fix. |
+| `0293eec`, `f219244` | Round-7 handoff fixes; round-7 closeout (converted 120 V heater totals, invalid Yes/No cells, 186 checks, code-book checklist). |
+| (branch) | **Round 8**: NFPA 70-2026 code-book rulings C1–C13 implemented (Section 3, round-8 table). |
 
 ---
 
@@ -148,6 +150,25 @@ GPT's audit found 11 failures out of 170 checks. GPT wrote the fixes (commit `e9
 | R7-12 | A typo in a spreadsheet heat-source Yes/No cell was read as No and silently switched that heating off. | **Fixed.** Any filled Yes/No cell (heat sources and the other Yes/No rows) that isn't Yes/No/Y/N/True/False/X/1/0 gives an import warning: "…is not Yes or No; read as No". The job is provisional until a heat-source tick (or that field) is changed in the form. |
 | Tests | `load-calc-audit.mjs` now has **186 checks**: GPT's 172, six mixed-source checks (Standard and Optional mixed house, interlocked heat pump + storage both methods, Existing furnace 80% / storage 50%, unticked source ignored), and eight for R7-11 and R7-12. All pass. | Also rechecked in the browser: old save with 4 × 120 V heaters provisional → final after entering a rating; spreadsheet "Yse" provisional → final after ticking Heat pump. Annex D, tsaielectro, PowerEstimator, example house, round 4–7 cases, Excel and PDF round trips, phone layout at 320–430 px: unchanged. |
 
+### Round 8: NFPA 70-2026 code-book rulings (read by ChatGPT; implemented by Claude)
+
+ChatGPT read the 2026 text for each item in Section 7a and gave a ruling. What changed:
+
+| # | Ruling | What the calculator does now |
+|---|---|---|
+| C1, C2, C6, C8, C13 | Match the code. | Unchanged. Table 310.12 lookup stays blank above 400 A. |
+| C3 120.53 | Eligibility is per appliance: 500 W or ¼ hp or more on the nameplate. 696 VA isn't a code threshold. 100% unless confirmed. | **Each appliance row has a "500 W+" tick** (Standard tab only). Four or more ticked → those at 75%, the rest at 100%. The single global confirmation box and the VA filter for eligibility are gone. Older saves and spreadsheets with the global Yes are converted to per-row ticks using the old VA filter, so their results don't change. Picking a different catalog item unticks the row. Excel Inputs has a new column, "500 W / ¼ hp (Yes/No)", before Notes. A sheet without it reads as before. When four or more rows could qualify and fewer than four are ticked, a warning asks for the ticks. |
+| C4 120.54 | Table 120.54: 1–2 dryers 100%, 3–5 80%, 6 75%, 7 65%, 8 60%, 9 55%, 10 50%, 11 47%, 12–23 47% less 1 point per dryer over 11, 24–42 35% less 0.5 point per dryer over 23, 43+ 25%. A dryer that is present with an unknown nameplate is 5,000 VA. | `dryerPct` follows the table, so three dryers now take 80% (before, 100% up to four). A named dryer row with no VA counts 5,000 VA in all three methods. The result is provisional ("A dryer has no nameplate rating…"). A blank row with no name is ignored. |
+| C4 Table 120.55 | Column C is the default for every unit over 1¾ kW. Note 3 (Columns A and B, added) is an alternative. Don't auto-split A/B/C. The cooktop + ovens rule is **Note 6**. Note 4 is a single range branch circuit; Note 5 is one wall oven or counter unit. | With large (over 8¾ kW) and smaller units mixed, the calculator works out Column C for all of them and the Note 3 split, and uses the larger. This is the conservative choice, labeled in the detail. A or B units on their own still use Note 3 as before. Every "Note 4" reference (engine, UI, Excel labels, warnings) is now "Note 6". Over 12 units in a column stays provisional. |
+| C5 120.57 | 7,200 VA is a fallback, not a floor: use the nameplate, and 7,200 VA only for a charger that is present with an unknown rating. A blank placeholder row is no charger. 120.83(3)(e) uses the nameplate. | `evseVA`: nameplate if entered, otherwise 7,200 VA. A row counts when it has a rating, setpoint or name (`evOn`). A 16 A charger is now 3,840 VA, where it was 7,200. On the Existing tab, a charger with no nameplate makes the result provisional. |
+| C7 120.6 | The noncoincident-load section is **120.6**, not 120.60. 25% of the largest motor is right. Don't assume all heating excludes all cooling unless the controls support it. | Cited as 120.6 (line ref, basis text, UI). A new printed assumption appears whenever both a heating and a cooling mode exist: "heating and cooling do not run at the same time… (120.6). Confirm the controls prevent it." |
+| C9 120.82(C) | Use the largest of the 120.82(C) alternatives. Thermal storage can't be combined. Interlocks only on documented controls. The air handler is counted once per mode it runs in. Count actual independently controlled units. Mixed independent sources aren't covered: provisional, use Standard or get the AHJ's agreement. | Heating alternatives are grouped: (1) heat pump, with or without supplemental heat; (2) **electric space heat**: furnace / strips and space heaters together, at 65% for fewer than four separately controlled units or 40% for four or more, counting furnace and heater units together; (3) thermal storage at 100%. One group: as before. **More than one group:** their sum is used and the result is provisional ("Mixed heat sources are not covered by one 120.82(C) alternative"). Air handler: unchanged (J3). |
+| C10 120.83 | The factors match. The code doesn't set the order for the first 8 kVA, so keep ours and label it a conservative allocation. HVAC is chosen by the **larger connected** A/C or space-heating load. Show that comparison, and flag another mode that gives a higher demand or a heavier leg. New ducted heat-pump strips are 80%. | The "percentages from summaries, verify" warning is replaced by a note that the fill order (existing first) is a conservative allocation. The governing mode is now the one with the larger connected heating or cooling VA (before: the larger result after the percentages). The detail lists connected and result for each mode. A warning appears when another mode gives a larger result. The heavier-leg check still uses the worst mode, as before. Strips stay at 80%. |
+| C11 120.61 | Keep the per-leg maximum. Unknown legs make permit use provisional. Keep 81 A as the printed D1(b) benchmark; the printed example combines allowances across legs. | Neutral method unchanged (78 A on D1(b), recorded below). **Existing tab with an existing service rating entered:** any 120 V load left on Auto makes the result provisional ("Set the actual panel leg…"), so adequacy isn't reported from a guessed layout. Standard and Optional print the assumption "120 V loads without a set leg are placed by the calculator…". |
+| C12 120.7, D15 | Controlled loads only: substitute the setting. With mixed monitoring, use the minimum operating current. The 80% cap applies to the monitored OCPD. Mark shared or whole-service cases for manual review. | Unchanged model: per-charger setpoints with the listed-system tick. The tick and hint now say "for that charger". The old advice to enter several chargers as one row with a shared setpoint is removed. When setpoints are used, a printed note says shared or whole-service systems aren't modeled and need separate review. |
+| Exports | Make the unresolved HVAC and neutral assumptions visible. | The assumption notes above are ordinary warnings, so they print on the PDF and in the Excel results sheets. |
+| Tests | — | `load-calc-audit.mjs` now has **219 checks**: 186 before plus 33 for round 8. One older check now sets its 120 V load on leg A, because Auto legs on an existing-service check are now provisional. |
+
 
 ---
 
@@ -156,16 +177,16 @@ GPT's audit found 11 failures out of 170 checks. GPT wrote the fixes (commit `e9
 ### 4.1 Standard method (`standard()`)
 
 1. **General lighting (120.41):** 2 VA/ft², plus small-appliance circuits (minimum 2) and laundry circuits (**minimum 1**) at 1,500 VA each. Then **Table 120.45**: first 3,000 VA at 100%, 3,001 to 120,000 VA at 35%, remainder at 25%.
-2. **Fastened-in-place appliances (120.53):** if four or more appliances are rated **500 VA or more** (motor rows: **696 VA or more**, about ¼ hp), those are taken at 75%. Smaller appliances aren't counted toward the four and stay at 100%.
-3. **Dryers (120.54):** each at the larger of 5,000 VA or nameplate, then the **Table 120.54** factor for the count.
-4. **Cooking (Table 120.55):** units of 1¾ kW or less at nameplate. Over 1¾ kW to under 3½ kW uses Column A, 3½ to 8¾ kW uses Column B (Note 3), and over 8¾ kW uses Column C with Notes 1 and 2. Note 4 applies only when the user confirms one cooktop and one or two wall ovens on one branch circuit in the same room (R6-6); outside 2–3 units the result is provisional.
-5. **Heating versus cooling (120.51, 120.60), by operating mode:**
+2. **Fastened-in-place appliances (120.53):** each row has a **500 W+** tick for a nameplate of 500 W or ¼ hp or more (round 8). When four or more are ticked, those are taken at 75%; the rest stay at 100%.
+3. **Dryers (120.54):** each at the larger of 5,000 VA or nameplate (5,000 VA and provisional when no nameplate is entered), then the **Table 120.54** factor for the count (1–2 at 100%, 3–5 at 80%, 6 at 75%, … 43+ at 25%).
+4. **Cooking (Table 120.55):** units of 1¾ kW or less at nameplate. Over 1¾ kW to under 3½ kW uses Column A, 3½ to 8¾ kW uses Column B (Note 3), and over 8¾ kW uses Column C with Notes 1 and 2. When units over 8¾ kW are mixed with smaller ones, the larger of Column C for all units over 1¾ kW and that split is used (round 8). Note 6 applies only when the user confirms one cooktop and one or two wall ovens on one branch circuit in the same room (R6-6); outside 2–3 units the result is provisional.
+5. **Heating versus cooling (120.51, 120.6), by operating mode:**
    - **Heating (round 7):** every ticked heat source (heat pump compressor + supplemental, furnace / strips, thermal storage, space heaters) runs together in one heating mode. When the heat pump is **interlocked**, there are two heating modes instead, compressor-only and supplemental-only, each with the other ticked sources. With more than one compressor or strip unit, the interlock is ignored, both count and the result is provisional (R6-4).
    - Cooling mode: the cooling rows.
    - The **air handler / furnace is added to every mode**, and is its own mode when nothing else exists (gas furnace blower).
    - **Which mode governs (round 5):** each mode is run through the whole result: its VA, 25% of the largest motor, and the per-leg loading (step 9). The mode with the highest heavier-leg current governs; ties go to the higher (mode VA + 25% motor) score, then to the earlier mode.
 6. **25% of the largest motor (120.50):** the largest single unit among the appliance and other-load motors and the governing mode's motors. Those are the air handler / furnace, plus the A/C compressor or the heat pump compressor when that mode includes it.
-7. **EV chargers (120.57):** the larger of nameplate or 7,200 VA, at 100%. The setpoint (120.7) replaces it only when the "listed load-management system" box is ticked.
+7. **EV chargers (120.57):** nameplate, at 100%; 7,200 VA only when no nameplate is entered (round 8). The setpoint (120.7) replaces it only when the "listed load-management system" box is ticked.
 8. **Other loads:** at 100%. A Motor tick puts the row into the largest-motor comparison.
 9. **Heavier leg (added after round 4, from Annex D Example D1(b)):** 240 V loads split evenly across both legs. Each 120 V load goes on its set leg (A or B, round 5). Rows on Auto go largest first onto whichever leg is lighter. Each leg's current = (total − 120 V loads − motor line) ÷ 240 + that leg's 120 V loads ÷ 120 + 25% of the largest motor on that leg (240 V motors count on both legs). When the heavier leg is above total ÷ 240, the difference goes in as a line "Heavier leg: 120 V loads on separate legs", so total ÷ 240 equals the heavier leg. D1(b): Leg A 96 A, Leg B 101 A, 110 A service, the same as the 2026 printed figures.
 
@@ -174,14 +195,14 @@ GPT's audit found 11 failures out of 170 checks. GPT wrote the fixes (commit `e9
 1. **General load (120.82(B)):** 2 VA/ft², plus 1,500 VA per small-appliance and laundry circuit (laundry minimum 1), plus the nameplate of cooking, dryers (no 5,000 VA minimum), appliances, motors and other loads. **First 8 kVA at 100%, remainder at 40%.**
 2. **Heating and cooling (120.82(C)), the largest of:**
    - Cooling at 100%.
-   - **Heating (round 7): one option, the sum of every ticked source at its own percentage** (J17):
-     - heat pump with no supplemental heat at 100%; with supplemental, compressor 100% + supplemental 65%; interlocked, the larger of compressor or 65% of supplemental (J1);
-     - central electric furnace / strips at 65%;
-     - thermal storage at 100%;
-     - space heaters at 65% (fewer than four units) or 40% (four or more).
+   - **Heating (round 8): the 120.82(C) alternative for the heat in the house** (J17):
+     - heat pump: with no supplemental heat at 100%; with supplemental, compressor 100% + supplemental 65%; interlocked, the larger of compressor or 65% of supplemental (J1);
+     - electric space heat: central furnace / strips and space heaters together, at 65% for fewer than four separately controlled units or 40% for four or more (units counted across both lists);
+     - thermal storage at 100%.
+     - When the house has heat from more than one of these alternatives, their sum is used and the result is provisional (use the Standard method or get the AHJ's agreement).
    - "Air handler / furnace only" when there's no electric heat or cooling.
    - The air handler / furnace is added at 100% to every option (J3).
-3. **EV chargers (120.82(D)):** at 100%, the larger of nameplate or 7,200 VA, or the setpoint (J2).
+3. **EV chargers (120.82(D)):** at 100%, nameplate (7,200 VA when none is entered), or the setpoint (J2).
 
 **Optional:** Annex D's Optional examples (D2) divide the total by 240 V, and the calculator does the same, so it matches them. It estimates the heavier leg per HVAC mode at Optional demand; when that needs a larger service, it warns and marks the result provisional (R6-3).
 
@@ -192,8 +213,8 @@ GPT's audit found 11 failures out of 170 checks. GPT wrote the fixes (commit `e9
 - **Amps:** VA ÷ 240, rounded per 120.5.
 - **Service:** at least 100 A (230.79(C)). Standard sizes run from 100 A to 600 A.
 - **Conductors:** Table 310.12 (83%, 75 °C).
-- **Warnings shared by all methods (`commonWarn`, `overWarn`):** laundry entered as 0, setpoints ignored without the load-management box, setpoint above nameplate, Qty over 200.
-- **Provisional (`finish()`, `inputProblems()`):** blank living area, Qty over 200, cooking outside Table 120.55, Note 4 unconfirmed or outside 2–3 units, over 600 A, invalid inputs (R6-5), multi-unit interlock (R6-4), uncorrected spreadsheet warnings (R6-8), Optional heavier leg needing a larger service (R6-3). A provisional result is labeled as such everywhere and skips the existing-service check.
+- **Warnings shared by all methods (`commonWarn`, `overWarn`, `assumeWarn`):** laundry entered as 0, setpoints ignored without the load-management box, setpoint above nameplate, Qty over 200. Printed assumptions (round 8): heating and cooling noncoincident (120.6) when both exist; 120 V loads on Auto legs (Standard and Optional); setpoints are per-charger, shared or whole-service systems not modeled.
+- **Provisional (`finish()`, `inputProblems()`):** blank living area, Qty over 200, cooking outside Table 120.55, Note 6 unconfirmed or outside 2–3 units, over 600 A, invalid inputs (R6-5), multi-unit interlock (R6-4), uncorrected spreadsheet warnings (R6-8), Optional heavier leg needing a larger service (R6-3); round 8: dryer with no nameplate, Optional heat from more than one 120.82(C) alternative, Existing EV charger with no nameplate, Existing service check with 120 V loads on Auto legs. A provisional result is labeled as such everywhere and skips the existing-service check.
 
 ---
 
@@ -235,7 +256,7 @@ Example house: (6,290 + 70% × 7,930 + 70% × 5,600) ÷ 240 = 65.7 A, plus the h
 - Space heaters get a "These space heaters are new" tick box.
 - Dwelling: **"Of which new floor area (ft²)"**, the part of the living area that is new, and **"Existing service rating (A)"**, used for an adequate / too small check.
 
-**Table 120.83 as implemented.** These percentages come from secondary summaries; Claude couldn't read the NFPA text (see Section 7).
+**Table 120.83 as implemented.** Confirmed against the 2026 text in round 8 (C10).
 
 | Load | Percent |
 |---|---|
@@ -250,16 +271,16 @@ Example house: (6,290 + 70% × 7,930 + 70% × 5,600) ÷ 240 = 65.7 A, plus the h
   - Existing floor area × 2 VA.
   - All small-appliance and laundry circuits × 1,500 VA (treated as existing).
   - Nameplate of existing cooking, dryers, appliances and other loads.
-  - Existing EVSE, at the larger of nameplate or 7,200 VA (or the setpoint).
+  - Existing EVSE at nameplate (or the setpoint). With no nameplate, 7,200 VA is used as an estimate and the result is provisional (120.83(3)(e), round 8).
   - Existing HVAC on the governing side.
 - **New at 50% (N50):** new floor area × 2 VA, the nameplate of new cooking, dryers, appliances and other loads, and new HVAC other than central resistance heat.
 - **New at 80% (N80):** new EVSE, and new central electric resistance heat. That's the central furnace / strips list and the heat pump supplemental strips.
-- **Heating versus cooling (changed in rounds 3 and 4):** run the whole Table 120.83 allocation once per operating mode (Section 4.1; an interlocked heat pump gives two heating modes) and keep the largest total. The heating side includes the air handler / furnace, and so does the cooling side. The larger side counts and the other is left out. Each row of the governing side then goes to E, N50 or N80 by its New tick.
-  - When a heat pump is interlocked, only the compressor or the strips count, whichever mode gives the larger total after the percentages.
+- **Heating versus cooling (changed in rounds 3, 4 and 8):** run the whole Table 120.83 allocation once per operating mode (Section 4.1; an interlocked heat pump gives two heating modes). **Round 8:** the mode with the larger connected heating or cooling VA is used, per 120.83; the detail lists connected VA and result for each mode, and a warning appears when another mode gives a larger result. The heating side includes the air handler / furnace, and so does the cooling side. The larger side counts and the other is left out. Each row of the governing side then goes to E, N50 or N80 by its New tick.
+  - When a heat pump is interlocked, only the compressor or the strips count, whichever has the larger connected load.
   - New thermal storage (`hvStore`) and new space heaters (`hvSpace`) are not treated as "central", so they go to N50.
   - With several ticked heat sources, each row goes to its own group: e.g. a new furnace to N80 and new storage to N50 in the same mode.
-- **Filling the first 8 kVA:** existing load first, then N50, then N80. That order gives the largest total (J9).
-- **Warnings:** a warning appears when nothing is marked New, and the "percentages from summaries, verify" warning always shows.
+- **Filling the first 8 kVA:** existing load first, then N50, then N80. The code doesn't set the order; this is the conservative allocation and is labeled as such (J9, C10).
+- **Warnings:** a warning appears when nothing is marked New, and a note says the 8 kVA fill order is a conservative allocation. With an existing service rating entered, 120 V loads on Auto legs make the result provisional (C11).
 
 **Worked test (D):** example house with 400 ft² of the 3,200 marked new, a new 11,520 VA EV charger, and new 10,000 VA heat pump strips.
 - E = 5,600 + 6,000 + 12,200 + 5,600 + 8,100 + 6,960 = **44,460**. The existing heating is the 5,760 compressor + 1,200 air handler.
@@ -279,7 +300,7 @@ Example house: (6,290 + 70% × 7,930 + 70% × 5,600) ÷ 240 = 65.7 A, plus the h
 
 ## 7. What was verified and how
 
-Claude could not read the NFPA 70-2026 text. NFPA's site and the code-text mirrors were unreachable from Claude's sandbox. Everything below comes from **secondary sources** that agreed with each other, so please check it against the code book.
+Claude could not read the NFPA 70-2026 text. NFPA's site and the code-text mirrors were unreachable from Claude's sandbox. The table below comes from **secondary sources**. **In round 8, ChatGPT checked each item against the NFPA 70-2026 text (free-access viewer); its rulings are in Section 7a and the round-8 table.**
 
 | Item | Value used | Confidence |
 |---|---|---|
@@ -296,27 +317,27 @@ Sources consulted: sparkshift.app (2026 dwelling load changes), keentelengineeri
 
 ---
 
-## 7a. Code-book checks before permit sign-off (NFPA 70-2026)
+## 7a. Code-book checks (NFPA 70-2026): rulings, round 8
 
-Claude has not read the NFPA text; these come from secondary sources (Section 7). Check each against the adopted code book and record the ruling here. Until then the calculator keeps the conservative choice shown.
+ChatGPT read the 2026 text for each item. The ruling and what the calculator does now:
 
-| # | Section | What to confirm | Calculator today |
+| # | Section | Ruling (2026 text) | Calculator now |
 |---|---|---|---|
-| C1 | 120.41, 120.82(B)(1) | General lighting at 2 VA/ft² (the 120.13 branch-circuit count still 3 VA/ft²) | 2 VA/ft² |
-| C2 | Table 120.45 | Table number and steps: first 3,000 VA at 100%, 3,001–120,000 at 35%, rest 25% | As stated (J14) |
-| C3 | 120.53 | 75% for four or more appliances; the 500 W / ¼ hp eligibility, and whether a nameplate in VA can stand in for W | Needs the user's confirmation tick; VA filter 500 VA, 696 VA for motors (J11, J15) |
-| C4 | 120.54, Table 120.55 Notes 1–4 | Dryer 5,000 VA minimum and table; cooking columns, Note 4 conditions | As Section 4.1 |
-| C5 | 120.57 | **7,200 VA: a floor (larger of nameplate or 7,200) or only a fallback when the nameplate is unknown**, and whether that is the same in Standard, Optional and Existing | Larger of the two in all three methods (J2) |
-| C6 | 120.5(E) | No 125% continuous factor in load calculations, EVSE included | Not applied |
-| C7 | 120.60, 120.50 | Heating vs cooling noncoincident; 25% of the largest motor; treatment of verified interlocks | As Section 4.1 (J6, J7) |
-| C8 | 120.82(A)–(D) | 100 A minimum; 8 kVA at 100% then 40%; EVSE at 100% outside the 40% pool | As Section 4.2 |
-| C9 | 120.82(C) | **Mixed heating sources that can run together (J17)**: sum each at its own percentage, or largest only; interlocked heat pump (J1); air handler with each option (J3) | Sum (conservative); interlock = larger of compressor or 65% of strips; air handler at 100% |
-| C10 | 120.83 / Table 120.83 | **Percentages** (8 kVA at 100%, existing 40%, new EVSE and central resistance heat 80%, other new 50%); **which loads fill the first 8 kVA**; how HVAC is classified (larger of heating or cooling; heat-pump strips as central resistance heat; existing EVSE 7,200 VA) | As Section 6 (X1–X6, J9) |
-| C11 | 120.61 | **Neutral basis**; the 70% reduction for ranges and dryers; 70% of the part over 200 A; whether the 25% of the largest 120 V motor is added; **reconcile Annex D1(b): 78 A here vs 81 A published** | As Section 5 (J10) |
-| C12 | 120.7, Annex D Example D15 | Power control systems: how a listed system's setting is used (and any 80% limit), shared limits across several chargers, whole-service control | Only per-charger setpoints with the listed-system tick (J8) |
-| C13 | 230.79(C), Table 310.12 | 100 A minimum for a one-family service; conductor sizes (83%, 75 °C) | As Section 4.3 |
+| C1 | 120.41, 120.82(B)(1) | 2 VA/ft² confirmed (120.13 branch-circuit count stays 3 VA/ft²) | 2 VA/ft² |
+| C2 | Table 120.45 | Table number and steps confirmed | As stated (J14) |
+| C3 | 120.53 | 75% for four or more rated 500 W or ¼ hp or more; record W/hp per appliance; 696 VA isn't a code value; 100% without confirmation | Per-appliance "500 W+" tick (Standard) |
+| C4 | 120.54, Table 120.55 | Table 120.54 factors as listed in the round-8 table (3–5 dryers 80%); unknown dryer 5,000 VA; Column C default, Note 3 alternative, cooktop + ovens is Note 6 | Implemented; mixed cooking uses the larger of Column C for all and the Note 3 split |
+| C5 | 120.57 | Nameplate; 7,200 VA only when unknown; placeholder row is no charger | Implemented in all three methods; Existing provisional when unknown |
+| C6 | 120.5(E) | No 125% in load calculations | Not applied |
+| C7 | 120.6, 120.50 | Cite 120.6; 125% / 25% of the largest motor; noncoincidence needs support | Cited 120.6; printed assumption |
+| C8 | 120.82(A)–(D) | Confirmed | As Section 4.2 |
+| C9 | 120.82(C) | Largest of the alternatives; storage not combinable; air handler once per mode; mixed independent sources not covered | Alternatives grouped; mixed → sum + provisional |
+| C10 | 120.83 / Table 120.83 | Factors confirmed; 8 kVA order not specified; HVAC by larger connected load; new ducted strips 80% | Connected-load selection; fill order labeled conservative; other-mode warning |
+| C11 | 120.61 | Per-leg maximum kept; unknown legs provisional for permit; D1(b) printed 81 A is the benchmark | Existing service check provisional with Auto legs; assumption printed elsewhere; 78 A vs 81 A recorded (Section 9a) |
+| C12 | 120.7, Annex D Example D15 | Controlled loads only: setting substituted; mixed monitoring: minimum operating current; 80% cap on the monitored OCPD; shared / whole-service = manual review | Per-charger setpoints only; shared / whole-service flagged for manual review |
+| C13 | 230.79(C), Table 310.12 | Confirmed; table lookup blank above 400 A | As Section 4.3 |
 
-**Limits that need manual review on every job (the calculator can't model them):** independent systems that can heat one zone while cooling another; interlocks across several systems (provisional when entered); whole-service power control and shared EV limits; actual panel leg assignments for existing services (automatic balancing is an estimate); appliance W/hp eligibility (VA approximation); cooking outside Table 120.55 and Qty over 200 (both provisional).
+**Limits that need manual review on every job (the calculator can't model them):** independent systems that can heat one zone while cooling another; interlocks across several systems (provisional when entered); whole-service power control and shared EV limits; actual panel leg assignments for existing services (automatic balancing is an estimate); appliance W/hp eligibility (the user's tick); cooking outside Table 120.55 and Qty over 200 (both provisional).
 
 ---
 
@@ -367,6 +388,12 @@ All tests ran in headless Chromium against the built page. The CDN libraries wer
 | Mixed house (all four ticked, 120 V heaters on leg B) → real Excel and PDF → re-import | Identical results in all three methods; ticks, rows, legs kept | ✓ |
 | Old spreadsheet with "Separately controlled space heaters", total and unit count | Converted; Space heaters ticked; fan 5 A at 240 V = 1,200 VA as before | ✓ |
 | Phone lists at 320 / 360 / 375 / 390 / 430 px, Standard and Existing, all heat sources ticked | No overflow; labels aligned | ✓ |
+| **Round 8** `load-calc-audit.mjs` | 219 checks (EV fallback, dryer table, unknown dryer, cooking mix, per-appliance 120.53, Excel 500 W column, Optional space-heat grouping and mixed provisional, Existing connected selection, Auto legs, printed assumptions) | ✓ 219/219 |
+| Annex D D1(a), D1(b), D2(a), D2(c); tsaielectro 120.83 (16,640 / 22,400 / 24,640); PowerEstimator (Standard 44,540 / 44,240 all 240 V; Optional 33,035); example house | Unchanged | ✓ |
+| Per-appliance 500 W+ tick in the browser | Standard shows the column, Optional doesn't; unticking one of four → 100%; global box gone; Excel export → import keeps the ticks; old save with the global Yes converts (a 100 VA fan stays unticked) | ✓ |
+| Excel and PDF round trips, import warnings, Note 6 old saves, mixed heat sources, round-7 closeout cases | Unchanged | ✓ |
+| Existing 100 A service, 120 V loads on Auto (round-5 leg case) | Now provisional ("not checked") instead of "too small"; with legs set, as before | ✓ (intended, C11) |
+| Phone 320–430 px with the extra 500 W+ column | No overflow; tick-box headers wrap to two lines | ✓ |
 
 **Not tested:** opening the .xlsx in Microsoft Excel itself (it was read back with SheetJS and openpyxl), and the old pre-Inputs-sheet legacy Excel layout as a real file (only its parser path was fixed, by code reading and the migration test).
 
@@ -375,20 +402,20 @@ All tests ran in headless Chromium against the built page. The CDN libraries wer
 ## 9. Judgment calls (please rule on these)
 
 - **J1.** Optional method, interlocked heat pump: uses max(compressor, 65% of supplemental). The code allows 65% of the supplemental alone, so this is never lower.
-- **J2.** EVSE in the Optional and Existing methods: uses the larger of nameplate or 7,200 VA.
+- **J2.** EVSE: nameplate in all methods; 7,200 VA only when no nameplate is entered (ruled in round 8, C5). Provisional on the Existing tab when unknown.
 - **J3.** Optional method: the air handler / furnace is added at 100% to each 120.82(C) option.
 - **J4.** Cooking units of 1¾ kW or less are counted at nameplate in the cooking line.
 - **J5.** Rows with Qty over 200 are counted as 200 with a warning, not rejected.
-- **J6.** All heating is treated as noncoincident with all cooling (120.60). There's no model for one system heating while another cools.
+- **J6.** All heating is treated as noncoincident with all cooling (120.6), and that assumption is printed with the result (round 8). There's no model for one system heating while another cools.
 - **J7.** One heat pump with an interlock: compressor and strips are separate modes. More than one unit with the interlock ticked: the interlock is ignored and the result is provisional until reviewed system by system (R6-4).
-- **J8.** General power control systems (120.7, Article 130) aren't modeled beyond the EV setpoint, which now needs the listed-system box. One system limiting several chargers is entered as one row with the shared setpoint.
-- **J9.** 120.83: the first 8 kVA is filled with existing load first, which gives the largest result.
+- **J8.** General power control systems (120.7, Article 130) aren't modeled beyond per-charger EV setpoints, which need the listed-system box. Shared or whole-service systems are flagged for manual review (round 8, C12).
+- **J9.** 120.83: the first 8 kVA is filled with existing load first. The code doesn't set the order; this is labeled as a conservative allocation (round 8, C10).
 - **J10.** The neutral (Section 5) is always from Standard-method demand.
-- **J11.** 120.53 ¼ hp threshold: 696 VA for motor rows (Table 430.248, 5.8 A at 120 V); 500 VA for other rows, VA standing in for W.
-- **J12.** Space heaters in the Optional method take 65% / 40% by their total Qty, inside the combined heating option.
-- **J17.** Optional 120.82(C) lists its heating percentages as alternatives for one system and doesn't say how to combine mixed systems. With several ticked sources the calculator adds each at its own percentage (heat pump, 65% furnace, 100% storage, 65%/40% space heaters). That is the conservative reading; the alternative (largest single source only) would be lower. Please rule on it.
+- **J11.** 120.53: eligibility is the user's per-appliance 500 W+ tick (round 8, C3). The 696 VA / 500 VA filter is used only to convert older saves and to prompt for ticks.
+- **J12.** Optional electric space heat (furnace / strips and space heaters together) takes 65% / 40% by the total unit count across both lists (round 8).
+- **J17.** Ruled in round 8 (C9): 120.82(C) alternatives aren't combined. Heat from one alternative uses it. Heat from more than one alternative (heat pump, electric space heat, thermal storage) is summed as a conservative estimate and the result is provisional: use the Standard method or get the AHJ's agreement.
 - **J13.** Heavier-leg sizing is added to the total in the Standard method only, as in Annex D Example D1(b). Existing sizes the service on the heavier leg without changing the total (R6-2). Optional keeps total ÷ 240 and marks the result provisional when its leg estimate needs a larger service (R6-3).
-- **J15.** 120.53 is applied only after the user confirms the nameplates (R5-5), and the VA filter stays as a backstop.
+- **J15.** 120.53 is applied only to appliances the user ticks as 500 W or ¼ hp or more (R5-5, round 8).
 - **J16.** Automatic leg placement is an estimate. For an existing service, set the actual legs (R5-6).
 - **J14.** The lighting demand table is cited as **Table 120.45**, per PowerEstimator's check against the NFPA text (2023 had moved it to 220.45). Earlier versions cited 120.42.
 
@@ -410,9 +437,20 @@ Claude ran published worked examples through the current engine. Page fetches we
 | **Douglas County, CO** "Single-Family Dwelling Service Entrance Standard Calculations" (7/26/2019, Article 220): Standard method, 16 lines | Example house through the sheet at 2 VA/ft²: 6,290 + 7,930 + 5,600 + 16,960 + 6,075 + 1,440 + 11,520 (EV) = 55,815 VA; at the sheet's 3 VA/ft², 56,935 VA; 250 A either way | 55,815 VA before the heavier-leg line; 56,265 VA with it; 250 A | ✓ Same structure. Differences: the sheet uses 3 VA/ft² (pre-2026); it applies 75% to every fastened-in-place appliance when there are four or more, with no 500 W / ¼ hp threshold, and lists the gas furnace blower among them (we take the blower at 100% with HVAC); line 15 adds hot tubs and EV chargers "based on ampere rating" without saying whether 125% applies (120.5(E) says no 125% in 2026); line 16 is total ÷ 240 with no per-leg step. In each case we come out equal or higher, except possibly line 15 if the county expects 125%. |
 | tsaielectro.com 120.83: 1,800 ft², 12 kW range, 5 kW dryer, 4.5 kW water heater; then a new 7,200 VA EVSE or a new 10 kW furnace | 16,640; 22,400 (93.3 A); 24,640 (102.7 A) | 16,640; 22,400; 24,640 | ✓ |
 
+**Printed NFPA 70-2026 Annex D values (read by ChatGPT, round 8):**
+
+| Example | Printed 2026 | This calculator |
+|---|---|---|
+| D1(a) | 18,075 VA → 75 A; neutral 14,025 VA → 58 A | 18,075 VA, 75 A; neutral 14,025 VA, 58 A ✓ |
+| D1(b) | Line A 96 A, neutral 81 A, Line B 101 A, 110 A service | 96.3 A / 101.3 A, 110 A ✓; neutral 78 A (difference 1 below) |
+| D2(a) | 19,680 VA → 82 A; neutral 14,175 VA → 59 A | 19,680 VA, 82 A ✓. The printed neutral takes the dryer at 4,000 VA × 70%, though the example's dryer is 5 kW. Recorded only; the dryer rule wasn't changed for it. |
+| D2(b) | 27,400 VA → 114 A; neutral 14,315 VA → 60 A | Not run (the example's full inputs weren't transcribed) |
+| D2(c) | 32,790 VA → 137 A, 150 A | 32,790 VA, 137 A, 150 A ✓ |
+| D15(a)–(d) | Before the PCS: 29,040 VA / 121 A. After: (a) 17,040 / 71 A, (b) 23,760 / 99 A, (c) 17,040 / 71 A, (d) 19,200 / 80 A | Not modeled (whole-service PCS, J8, C12) |
+
 **Where we still differ from the published examples:**
-1. **D1(b) neutral: 78 A here, 81 A printed.** The printed neutral column adds the 120 V A/C (12 A, Line A), the disposer (8 A, Line B) and 25% of the A/C (3 A). Those loads are on opposite legs. Since round 5, the calculator takes the heavier leg's 120 V load with 25% of the largest 120 V motor on that leg: dishwasher 10 + disposer 8 + 25% × 8 = 20 A. Annex D Example D2(a), however, divides its 120 V dishwasher by 240 V (62 A printed). The calculator gives 67 A there, which is higher. So Annex D isn't consistent on this point. Please rule on it.
-2. **120.57 EVSE value.** PowerEstimator verified 120.57 against the 2026 text as "nameplate if available, otherwise 7,200 VA". The calculator keeps the larger of the two (J2), which is higher for chargers under 30 A. That was kept on purpose so the calculator never sizes below the code.
+1. **D1(b) neutral: 78 A here, 81 A printed** (kept; ruled in round 8, C11). The printed neutral column adds the 120 V A/C (12 A, Line A), the disposer (8 A, Line B) and 25% of the A/C (3 A). Those loads are on opposite legs. Since round 5, the calculator takes the heavier leg's 120 V load with 25% of the largest 120 V motor on that leg: dishwasher 10 + disposer 8 + 25% × 8 = 20 A. Annex D Example D2(a), however, divides its 120 V dishwasher by 240 V (62 A printed). The calculator gives 67 A there, which is higher. So Annex D isn't consistent on this point. Please rule on it.
+2. **120.57 EVSE value.** Resolved in round 8: nameplate if available, otherwise 7,200 VA, as PowerEstimator and the 2026 text say (J2).
 3. **125% on EVSE.** Most 2026 summaries say 120.5(E) removes the 125% continuous-load factor from load calculations. The calculator doesn't apply it. At least one online calculator (sparkshift.app) still adds 125% for EVSE, so its results run higher.
 4. **Power control systems (Annex D Example D15, 120.7).** In D15(a), a 29,040 VA / 121 A dwelling on a 100 A service adds a 50 A charger behind a monitoring PCS set to 80 A, and gets 17,040 VA / 71 A. The calculator has no model of a whole-service PCS, only per-charger setpoints (J8).
 
@@ -420,7 +458,7 @@ Sources: thepowerestimator.com (methodology page and "one house run both ways"),
 
 ---
 
-## 10. Appendix: calculation engine source (from `index.html`, round 7)
+## 10. Appendix: calculation engine source (from `index.html`, round 8)
 
 ```js
 // ---- Load calculation engine: NEC 2026 Article 120, one-family dwelling, 120/240 V single-phase ----
@@ -452,12 +490,23 @@ const LC = (() => {
     if (combine) {
       const total = kws.reduce((a, b) => a + b, 0);
       const r = cooking([{ kw: total }], false);
-      r.notes.unshift(`Note 4: ${kws.length} unit(s) treated as one ${total.toFixed(2)} kW range`);
-      r.parts.forEach(p => { p.label = 'Combined as one range (Note 4)'; p.qty = kws.length; p.qu = 'appliances'; });
+      r.notes.unshift(`Note 6: ${kws.length} unit(s) treated as one ${total.toFixed(2)} kW range`);
+      r.parts.forEach(p => { p.label = 'Combined as one range (Note 6)'; p.qty = kws.length; p.qu = 'appliances'; });
       return r;
     }
     const small = kws.filter(k => k <= 1.75), a = kws.filter(k => k > 1.75 && k < 3.5),
       b = kws.filter(k => k >= 3.5 && k <= 8.75), c = kws.filter(k => k > 8.75);
+    // Column C is the default for every unit over 1¾ kW. Note 3 permits Columns A and B (added) for units up to 8¾ kW.
+    // With a mix of larger and smaller units the table doesn't direct a split, so the larger of Column C for all
+    // and the column-by-column split is used.
+    if (c.length && (a.length || b.length)) {
+      const split = cooking(list.filter(x => num(x.kw) <= 1.75 || num(x.kw) > 8.75), false), lo = cooking(list.filter(x => num(x.kw) > 1.75 && num(x.kw) <= 8.75), false);
+      const all = cooking(list.map(x => num(x.kw) > 1.75 ? { kw: Math.max(num(x.kw), 8.76) } : x), false);
+      all.parts.filter(p => p.label === 'Column C units').forEach(p => { p.conn = list.filter(x => num(x.kw) > 1.75).reduce((t, x) => t + num(x.kw), 0) * 1000; });
+      const sp = split.va + lo.va;
+      if (all.va > sp) { all.notes.unshift(`Column C for all ${a.length + b.length + c.length} units over 1¾ kW (larger than Note 3 for the smaller units plus Column C, ${fmt(sp)} VA)`); return all; }
+      return { va: sp, notes: [...split.notes, ...lo.notes, `Larger than Column C for all units, ${fmt(all.va)} VA`], parts: [...split.parts, ...lo.parts] };
+    }
     let kw = 0; const notes = [], parts = [];
     if (small.length) { const s = small.reduce((x, y) => x + y, 0); kw += s; notes.push(`${small.length} unit(s) ≤1¾ kW at nameplate: ${s.toFixed(2)} kW`); parts.push({ label: 'Units 1¾ kW or less', qty: small.length, qu: 'appliances', conn: s * 1000, pct: 100, va: s * 1000, basis: 'Counted at nameplate' }); }
     [['A', a], ['B', b], ['C', c]].forEach(([n, g]) => { if (g.length > 12) notes.push(`Column ${n} has more than 12 units; the 12-unit value is used. Check Table 120.55 for the larger count.`); });
@@ -478,11 +527,14 @@ const LC = (() => {
     return { va: kw * 1000, notes, parts };
   }
 
+  // A charger row counts when it has a rating, a setpoint or a name; a fully blank row is a placeholder.
+  const evOn = e => !!(num(e.va) || num(e.setpoint) || String(e.name || '').trim());
   function evseVA(e) {
     const sp = num(e.setpoint);
     if (sp) return { va: sp, how: `Load-managed setpoint (120.7)`, np: num(e.va), basis: 'Load-management setpoint (120.7)' };
+    // 120.57: the nameplate rating if available; 7,200 VA only when it isn't (a charger row with no rating).
     const np = num(e.va);
-    return np >= 7200 ? { va: np, how: 'Nameplate', np, basis: 'Nameplate (larger than the 7,200 VA minimum)' } : { va: 7200, how: `7,200 VA minimum (nameplate ${fmt(np)} VA)`, np, basis: '7,200 VA minimum applies' };
+    return np ? { va: np, how: 'Nameplate', np, basis: 'Nameplate (120.57)' } : { va: 7200, how: '7,200 VA (nameplate not entered, 120.57)', np: 0, basis: 'Nameplate not available: 7,200 VA (120.57)', unknown: true };
   }
 
   // Heating side details shared by both methods
@@ -491,6 +543,11 @@ const LC = (() => {
   // 120.53 counts appliances rated 500 W or ¼ hp or more. Without watts, a non-motor load is taken at its VA
   // (resistive, VA = W); a motor qualifies at ¼ hp, 696 VA (Table 430.248: 5.8 A at 120 V, 2.9 A at 240 V).
   const elig53 = a => num(a.va) >= (a.motor ? 696 : 500);
+  const dryOn = d => !!(num(d.va) || String(d.name || '').trim());
+  const dryVA = d => num(d.va) || (dryOn(d) ? 5000 : 0);
+  // 120.53 eligibility: the user ticks each appliance rated 500 W or ¼ hp or more (r53). Older saves had one tick
+  // for all, backed by a VA filter; that still reads the same way.
+  const r53 = (a, s) => a.r53 != null && a.r53 !== '' ? !!a.r53 && a.r53 !== 'false' : s.rated53 === true && elig53(a);
   const qtyOf = (r, over, label) => { const q = Math.max(1, parseInt(r.qty) || 1); if (q > QMAX && over) over.push(`${label || r.name || 'A row'} (Qty ${q})`); return Math.min(q, QMAX); };
   // 240 V-only loads (no neutral) put nothing on the neutral (120.61). Rows carry v240 once the user ticks or
   // unticks it. Until then: the caller's default if given (EV chargers: yes), else yes only when the name says
@@ -506,7 +563,10 @@ const LC = (() => {
     const h = { ...(s.hvac || {}) }, t = h.heatType || 'none', o = { ...s, hvac: h };
     if (t === 'storage') { o.hvStore = [...(Array.isArray(s.hvStore) ? s.hvStore : []), ...(Array.isArray(s.hvHeat) ? s.hvHeat : num(h.heat) ? [{ name: 'Thermal storage', qty: h.heatQty || 1, va: h.heat }] : [])]; o.hvHeat = []; }
     if (t === 'space') { const u = Math.max(1, parseInt(h.units) || 1), tv = num(h.heat);
-      o.hvSpace = tv ? [{ name: 'Space heaters', qty: u, va: tv / u, v240: h.spaceV240, leg: h.spaceLeg || undefined, isNew: !!h.heatNew }] : []; }
+      o.hvSpace = tv ? [{ name: 'Space heaters', qty: u, va: tv / u, v240: h.spaceV240, leg: h.spaceLeg || undefined, isNew: !!h.heatNew,
+        // Several 120 V heaters entered as one total: an equal split can understate the neutral and the heavier leg.
+        // Stays provisional until the row is edited (the UI clears importIssue on edit).
+        ...(u > 1 && !is240({ v240: h.spaceV240 }, true) ? { importIssue: `Space heaters were converted from one ${fmt(tv)} VA total for ${u} heaters at 120 V. Enter each heater's rating and leg` } : {}) }] : []; }
     h.heatSrc = { heatpump: t === 'heatpump', furnace: t === 'furnace', storage: t === 'storage',
       space: t === 'space' || (Array.isArray(o.hvSpace) && o.hvSpace.some(r => num(r.va))) };
     return o;
@@ -542,7 +602,7 @@ const LC = (() => {
     // default to 240 V; the air handler defaults by heat source (a gas furnace blower is 120 V).
     const rows120 = keys => keys.flatMap(k => ['cool', 'xheat', 'blower'].includes(k) ? L[k].filter(r => !is240(r, k === 'blower' ? airDflt : true))
       .flatMap(r => Array.from({ length: r.q }, () => ({ n: NAME[k], va: r.va, motor: k !== 'xheat', leg: r.leg, isNew: r.isNew }))) : []);
-    const xUnits = L.xheat.reduce((t, r) => t + r.q, 0);
+    const xUnits = L.xheat.reduce((t, r) => t + r.q, 0), heatUnits = L.heat.reduce((t, r) => t + r.q, 0);
     // Operating modes. Each lists the categories that run together. All ticked heat sources run together in
     // heating; an interlocked heat pump gives two heating modes (compressor only, strips only), each with the other
     // heat sources. The air handler runs in every mode.
@@ -563,7 +623,7 @@ const LC = (() => {
       m.desc = m.keys.map(k => `${NAME[k]} ${d(k)}`).join(' + ') + ' VA';
       m.motors = [...(m.keys.includes('comp') ? [{ n: 'Heat pump compressor', va: big('comp') }] : []), ...(m.keys.includes('cool') ? motorsFor('cool', 'A/C compressor', true) : []),
         ...(m.keys.includes('blower') ? motorsFor('blower', 'Air handler / furnace blower', airDflt) : [])]; });
-    return { blower: tot('blower'), cool: tot('cool'), src, heat: tot('heat'), stor: tot('stor'), comp: tot('comp'), supp: tot('supp'), xheat: tot('xheat'), xUnits,
+    return { blower: tot('blower'), cool: tot('cool'), src, heat: tot('heat'), stor: tot('stor'), comp: tot('comp'), supp: tot('supp'), xheat: tot('xheat'), xUnits, heatUnits,
       blowerEach: big('blower'), coolEach: big('cool'), compEach: big('comp'), d, tot, modes, air120, rows120,
       interlock: !!h.interlock && !ambiguousInterlock(s) };
   }
@@ -583,12 +643,21 @@ const LC = (() => {
   // Warnings every method shares: quantities over the limit, the laundry minimum, EV setpoints above nameplate.
   function commonWarn(s, warn) {
     if ((parseInt(s.laundry) || 0) < 1) warn.push('A one-family dwelling needs at least one 20 A laundry circuit (210.11(C)(2)). Counted as 1 circuit at 1,500 VA (120.52(B)).');
-    if (!s.evEms && (s.evse || []).some(e => num(e.setpoint))) warn.push('EV setpoints are ignored: tick that a listed load-management system enforces them (120.7). Chargers are counted at the larger of nameplate or 7,200 VA.');
+    if (!s.evEms && (s.evse || []).some(e => num(e.setpoint))) warn.push('EV setpoints are ignored: tick that a listed load-management system enforces them (120.7). Chargers are counted at nameplate (7,200 VA where the nameplate isn\'t entered).');
     if (s.evEms) (s.evse || []).forEach(e => { if (num(e.setpoint) && num(e.va) && num(e.setpoint) > num(e.va)) warn.push(`${e.name || 'EV charger'}: setpoint ${fmt(num(e.setpoint))} VA is above the ${fmt(num(e.va))} VA nameplate. Check the entry.`); });
   }
+  // Assumptions the result rests on, printed with it (and on the PDF and Excel exports).
+  const assumeWarn = (s, h, warn) => {
+    if (s.evEms && (s.evse || []).some(e => num(e.setpoint))) warn.push('EV setpoints are taken as limits on each charger by its own listed system (120.7). A system shared by several chargers or managing the whole service is not modeled: review it separately.');
+    if (h.modes.some(m => m.kind === 'heat') && h.modes.some(m => m.kind === 'cool')) warn.push('Assumption: heating and cooling do not run at the same time, so only the larger is counted (120.6). Confirm the controls prevent it.');
+    if (s.method === 'existing') return;
+    const ev = (s.evse || []).filter(evOn);
+    const loose = [...(s.appliances || []), ...(s.other || [])].filter(r => num(r.va) && !is240(r)).concat(ev.filter(e => !is240(e, true))).some(r => r.leg !== 'A' && r.leg !== 'B');
+    if (loose) warn.push('Assumption: 120 V loads without a set leg are placed by the calculator (largest first, on the lighter leg) for the neutral and heavier-leg checks. Set the actual leg where the panel layout is known.');
+  };
   const overWarn = (s, warn) => { if (s._over.length) warn.push(`Qty above ${QMAX} is counted as ${QMAX}: ${[...new Set(s._over)].join(', ')}. Split the row or check the entry.`); };
-  // Table 120.54: one to four dryers 100%, then falling with the count.
-  const dryerPct = n => n <= 4 ? 100 : n === 5 ? 85 : n === 6 ? 75 : n === 7 ? 65 : n === 8 ? 60 : n === 9 ? 55 : n === 10 ? 50 : n === 11 ? 47
+  // Table 120.54 (NFPA 70-2026): 1–2 dryers 100%, 3–5 80%, 6 75%, then falling with the count.
+  const dryerPct = n => n <= 2 ? 100 : n <= 5 ? 80 : n === 6 ? 75 : n === 7 ? 65 : n === 8 ? 60 : n === 9 ? 55 : n === 10 ? 50 : n === 11 ? 47
     : n <= 23 ? 47 - (n - 11) : n <= 42 ? 35 - 0.5 * (n - 23) : 25;
 
   function standard(s0) {
@@ -608,43 +677,45 @@ const LC = (() => {
     const appSum = apps.reduce((t, x) => t + num(x.va), 0);
     // 120.53: the 75% factor applies to four or more appliances rated 500 W (¼ hp) or more. Smaller ones neither
     // count toward the four nor get the 75%; they stay at 100%.
-    const big = apps.filter(elig53), bigSum = big.reduce((t, x) => t + num(x.va), 0);
-    // The 75% needs the user to confirm the nameplates (rated W or hp are not entered; VA stands in for W).
-    const four = big.length >= 4 && s.rated53 === true, appDem = four ? bigSum * 0.75 + (appSum - bigSum) : appSum;
-    if (big.length >= 4 && s.rated53 !== true) warn.push('Four or more appliances could take the 120.53 75% factor, but it is not applied until you confirm under Fastened-in-place appliances that each counted appliance is rated 500 W or ¼ hp or more.');
+    // Eligibility is the user's per-appliance tick (nameplate 500 W or ¼ hp or more); VA is used for the load.
+    const big = apps.filter(a => r53(a, s)), bigSum = big.reduce((t, x) => t + num(x.va), 0);
+    const four = big.length >= 4, appDem = four ? bigSum * 0.75 + (appSum - bigSum) : appSum;
+    if (!four && apps.filter(elig53).length >= 4) warn.push('Four or more appliances may qualify for the 120.53 75% factor. Tick "500 W+" on each appliance whose nameplate is 500 W or ¼ hp or more; four or more ticked take 75%.');
     const smallN = apps.length - big.length;
     if (apps.length) lines.push({ ref: '120.53', label: 'Fastened-in-place appliances',
-      detail: four ? `${big.length} appliance(s) of 500 W or ¼ hp or more, ${fmt(bigSum)} VA × 75%` + (smallN ? `; ${smallN} smaller, ${fmt(appSum - bigSum)} VA at 100%` : '')
-        : `${apps.length} appliance(s), ${fmt(appSum)} VA at 100% (${big.length >= 4 ? 'ratings not confirmed for the 75% factor' : 'fewer than four of 500 W or ¼ hp or more'})`,
-      va: appDem, x: { qty: apps.length, qu: 'appliances', conn: appSum, pct: appSum ? Math.round(appDem / appSum * 1000) / 10 : 100, basis: four ? '75% of the four or more rated 500 W or ¼ hp (696 VA for motors) or more' + (smallN ? '; smaller ones at 100%' : '') : '100% when fewer than four rated 500 W or ¼ hp or more' },
-      parts: apps.map(a => ({ label: a.name || 'Appliance', conn: num(a.va), pct: four && elig53(a) ? 75 : 100, basis: (a.motor ? 'Motor' : '') + (!elig53(a) ? (a.motor ? '; ' : '') + (a.motor ? 'Under ¼ hp (696 VA)' : 'Under 500 W') + ': not counted toward the four, at 100%' : '') })) });
+      detail: four ? `${big.length} appliance(s) rated 500 W or ¼ hp or more, ${fmt(bigSum)} VA × 75%` + (smallN ? `; ${smallN} not ticked, ${fmt(appSum - bigSum)} VA at 100%` : '')
+        : `${apps.length} appliance(s), ${fmt(appSum)} VA at 100% (fewer than four ticked as rated 500 W or ¼ hp or more)`,
+      va: appDem, x: { qty: apps.length, qu: 'appliances', conn: appSum, pct: appSum ? Math.round(appDem / appSum * 1000) / 10 : 100, basis: four ? '75% of the four or more ticked as rated 500 W or ¼ hp or more' + (smallN ? '; the others at 100%' : '') : '100% when fewer than four are ticked as rated 500 W or ¼ hp or more' },
+      parts: apps.map(a => ({ label: a.name || 'Appliance', conn: num(a.va), pct: four && r53(a, s) ? 75 : 100, basis: (a.motor ? 'Motor' : '') + (!r53(a, s) ? (a.motor ? '; ' : '') + 'Not ticked as 500 W or ¼ hp or more: not counted toward the four, at 100%' : '') })) });
     // 3. Dryers
-    const dr = (s.dryers || []).filter(x => num(x.va)); let drDem = 0;
+    // A dryer row with a name but no rating is a dryer of unknown nameplate: 5,000 VA, and the result is provisional.
+    const dr = (s.dryers || []).filter(dryOn); let drDem = 0;
     if (dr.length) {
       const dv = dr.reduce((t, x) => t + Math.max(5000, num(x.va)), 0), dp = dryerPct(dr.length);
       drDem = dv * dp / 100;
-      lines.push({ ref: '120.54', label: 'Clothes dryer' + (dr.length > 1 ? 's' : ''), detail: (dr.length > 4 ? `${dr.length} dryers, ${fmt(dv)} VA × ${dp}% (Table 120.54)` : dr.map(x => num(x.va) < 5000 ? `${fmt(num(x.va))} → 5,000 VA min` : `${fmt(num(x.va))} VA`).join(', ')), va: drDem, x: { qty: dr.length, qu: 'dryers', conn: dv, pct: dp, basis: 'Larger of 5,000 VA or nameplate, each' + (dr.length > 4 ? `; Table 120.54, ${dp}% for ${dr.length} dryers` : '') }, parts: dr.map(d => ({ label: d.name || 'Dryer', qty: num(d.va), qu: 'VA nameplate', conn: Math.max(5000, num(d.va)), basis: num(d.va) < 5000 ? '5,000 VA minimum applies' : 'Nameplate' })) });
+      lines.push({ ref: '120.54', label: 'Clothes dryer' + (dr.length > 1 ? 's' : ''), detail: (dr.length > 2 ? `${dr.length} dryers, ${fmt(dv)} VA × ${dp}% (Table 120.54)` : dr.map(x => !num(x.va) ? 'nameplate not entered → 5,000 VA' : num(x.va) < 5000 ? `${fmt(num(x.va))} → 5,000 VA min` : `${fmt(num(x.va))} VA`).join(', ')), va: drDem, x: { qty: dr.length, qu: 'dryers', conn: dv, pct: dp, basis: 'Larger of 5,000 VA or nameplate, each' + (dr.length > 2 ? `; Table 120.54, ${dp}% for ${dr.length} dryers` : '') }, parts: dr.map(d => ({ label: d.name || 'Dryer', qty: num(d.va), qu: 'VA nameplate', conn: Math.max(5000, num(d.va)), basis: num(d.va) < 5000 ? '5,000 VA minimum applies' : 'Nameplate' })) });
     }
     // 4. Cooking
     const combine = s.cookCombine && s.cookVerified;
     const ck = cooking(s.cooking || [], combine);
     const ckList = (s.cooking || []).filter(c => num(c.kw));
-    if (ck.va) lines.push({ ref: 'Table 120.55', label: 'Cooking equipment', detail: ck.notes.join('; '), va: ck.va, x: { qty: ckList.length, qu: 'appliances', conn: ckList.reduce((t, c) => t + num(c.kw) * 1000, 0), basis: combine ? 'Table 120.55, Note 4 (treated as one range)' : 'Table 120.55, by column' }, parts: ck.parts });
+    if (ck.va) lines.push({ ref: 'Table 120.55', label: 'Cooking equipment', detail: ck.notes.join('; '), va: ck.va, x: { qty: ckList.length, qu: 'appliances', conn: ckList.reduce((t, c) => t + num(c.kw) * 1000, 0), basis: combine ? 'Table 120.55, Note 6 (treated as one range)' : 'Table 120.55, by column' }, parts: ck.parts });
     ck.notes.filter(n => n.includes('27 kW') || n.includes('more than 12')).forEach(n => warn.push(n));
-    if (s.cookCombine && ckList.length > 3) warn.push(`Note 4 covers one counter-mounted cooking unit and up to two wall-mounted ovens on one branch circuit in the same room. ${ckList.length} units were combined; check that Note 4 applies.`);
-    // 5–8. Heating vs cooling (120.51, 120.60), largest motor (120.50), EVSE (120.57), other loads.
+    if (s.cookCombine && ckList.length > 3) warn.push(`Note 6 covers one counter-mounted cooking unit and up to two wall-mounted ovens on one branch circuit in the same room. ${ckList.length} units were combined; check that Note 6 applies.`);
+    // 5–8. Heating vs cooling (120.51, 120.6), largest motor (120.50), EVSE (120.57), other loads.
     // Every permitted HVAC operating mode is run through the whole result: its VA, the 25% of the largest motor,
     // and the heavier-leg check. The mode giving the highest heavier-leg current governs the service. The neutral
     // takes its own maximum across the modes (120.61), which may come from a different mode.
     const h = hvacParts(s);
+    assumeWarn(s, h, warn);
     const baseMotors = [...apps, ...(s.other || []).filter(x => num(x.va))].filter(x => x.motor).map(x => ({ n: x.name || 'Motor', va: num(x.va), v120: !is240(x) }));
     const top = ms => ms.reduce((m, x) => x.va > m.va ? x : m, { va: 0 });
-    const evLines = (s.evse || []).filter(e => num(e.va) || num(e.setpoint)).map(e => { const r = evseVA(e); return { ref: '120.57', label: e.name || 'EV charger', detail: r.how + ' at 100%', va: r.va, x: { qty: r.np, qu: 'VA nameplate', conn: r.va, pct: 100, basis: r.basis } }; });
+    const evLines = (s.evse || []).filter(evOn).map(e => { const r = evseVA(e); return { ref: '120.57', label: e.name || 'EV charger', detail: r.how + ' at 100%', va: r.va, x: { qty: r.np, qu: 'VA nameplate', conn: r.va, pct: 100, basis: r.basis } }; });
     const othLines = (s.other || []).filter(x => num(x.va)).map(x => ({ ref: '—', label: x.name || 'Other load', detail: 'At 100%', va: num(x.va), x: { conn: num(x.va), pct: 100, basis: 'At 100%' } }));
     // 120 V loads that don't depend on the HVAC mode, one item per unit, at Standard-method demand.
     const fixed120 = [
-      ...apps.filter(a => !is240(a)).map(a => ({ n: a.name || 'Appliance', va: num(a.va) * (four && elig53(a) ? 0.75 : 1), mva: a.motor ? num(a.va) : 0, leg: a.leg })),
-      ...(s.evse || []).filter(e => (num(e.va) || num(e.setpoint)) && !is240(e, true)).map(e => ({ n: e.name || 'EV charger', va: evseVA(e).va, mva: 0, leg: e.leg })),
+      ...apps.filter(a => !is240(a)).map(a => ({ n: a.name || 'Appliance', va: num(a.va) * (four && r53(a, s) ? 0.75 : 1), mva: a.motor ? num(a.va) : 0, leg: a.leg })),
+      ...(s.evse || []).filter(e => evOn(e) && !is240(e, true)).map(e => ({ n: e.name || 'EV charger', va: evseVA(e).va, mva: 0, leg: e.leg })),
       ...(s.other || []).filter(x => num(x.va) && !is240(x)).map(x => ({ n: x.name || 'Other load', va: num(x.va), mva: x.motor ? num(x.va) : 0, leg: x.leg }))];
     const pre = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0) + [...evLines, ...othLines].reduce((t, l) => t + l.va, 0);
     const nb = [{ label: 'General lighting, small-appliance and laundry (Table 120.45 demand)', va: glDem }];
@@ -674,9 +745,9 @@ const LC = (() => {
     const runs = h.modes.length ? h.modes.map(evalMode) : [evalMode(null)];
     const g = runs.reduce((b, r) => !b || r.heavy > b.heavy + 1e-9 || (Math.abs(r.heavy - b.heavy) <= 1e-9 && r.score > b.score) ? r : b, null);
     const gov = g.m, hv = gov ? gov.va : 0;
-    if (gov) lines.push({ ref: '120.51 / 120.60', label: gov.kind === 'cool' ? 'Cooling governs' : gov.kind === 'heat' ? 'Heating governs: ' + gov.label : 'Air handler / furnace (no electric heat or cooling)',
+    if (gov) lines.push({ ref: '120.51 / 120.6', label: gov.kind === 'cool' ? 'Cooling governs' : gov.kind === 'heat' ? 'Heating governs: ' + gov.label : 'Air handler / furnace (no electric heat or cooling)',
       detail: gov.desc + (runs.length > 1 ? ` (other mode${runs.length > 2 ? 's' : ''} omitted: ${runs.filter(r => r !== g).map(r => `${r.m.label} ${fmt(r.m.va)} VA`).join('; ')})` : ''), va: hv,
-      x: { conn: hv, pct: 100, basis: 'Largest operating mode after its 25% motor allowance and the heavier-leg check; the others are noncoincident and omitted (120.60)' },
+      x: { conn: hv, pct: 100, basis: 'Largest operating mode after its 25% motor allowance and the heavier-leg check; the others are noncoincident and omitted (120.6)' },
       parts: runs.length > 1 ? runs.map(r => ({ label: r.m.label, conn: r.m.va, va: r.heavy * V, basis: (r === g ? 'Used' : 'Omitted') + '; VA column is the result with this mode (heavier leg × 240 V)' })) : [] });
     const motors = g.motors;
     if (g.motorVA) lines.push({ ref: '120.50', label: '25% of largest motor', detail: `${motors[0].n}: ${fmt(motors[0].va)} VA × 25%`, va: g.motorVA, x: { conn: motors[0].va, pct: 25, basis: 'Largest motor: ' + motors[0].n } });
@@ -687,7 +758,7 @@ const LC = (() => {
       detail: `Leg A ${Math.round(legA * 10) / 10} A, Leg B ${Math.round(legB * 10) / 10} A, each with 25% of the largest motor on it; the service is sized on the heavier leg` + (items.some(i => !i.leg) ? '. Loads without a set leg are placed largest first on the lighter leg' : ''), va: g.heavy * V - g.sum,
       x: { conn: g.heavy * V - g.sum, pct: 100, basis: 'Added so that total ÷ 240 V equals the heavier leg' } });
     const total = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0);
-    const res = finish(lines, total, warn, s, [...(ck.notes.some(n => n.includes('27 kW') || n.includes('more than 12')) ? ['Cooking equipment outside Table 120.55'] : []), ...(s.cookCombine && (!combine || ckList.length < 2 || ckList.length > 3) ? ['Confirm one cooktop and one or two wall ovens on the same branch circuit in the same room for Note 4'] : [])]);
+    const res = finish(lines, total, warn, s, [...(ck.notes.some(n => n.includes('27 kW') || n.includes('more than 12')) ? ['Cooking equipment outside Table 120.55'] : []), ...(s.cookCombine && (!combine || ckList.length < 2 || ckList.length > 3) ? ['Confirm one cooktop and one or two wall ovens on the same branch circuit in the same room for Note 6'] : [])]);
     // Service neutral (120.61): the largest across the permitted modes, which need not be the mode governing the service.
     const nrun = runs.reduce((b, r) => !b || r.na > b.na ? r : b, null);
     const na = nrun.na, nva = na * V, nadj = na > 200 ? 200 + (na - 200) * 0.7 : na;
@@ -708,8 +779,8 @@ const LC = (() => {
     lines.push({ ref: '120.82(B)(2)', label: 'Small-appliance and laundry circuits', detail: `${sa + ld} × 1,500 VA`, va: sav, sub: true, x: { qty: sa + ld, qu: 'circuits', rate: 1500, ru: 'VA per circuit', conn: sav, basis: '' } });
     const ckSum = (s.cooking || []).reduce((t, c) => t + num(c.kw) * 1000, 0);
     if (ckSum) lines.push({ ref: '120.82(B)(3)', label: 'Cooking equipment (nameplate)', detail: (s.cooking || []).filter(c => num(c.kw)).map(c => `${c.name || 'Cooking'} ${num(c.kw)} kW`).join(', '), va: ckSum, sub: true, x: { qty: (s.cooking || []).filter(c => num(c.kw)).length, qu: 'appliances', conn: ckSum, basis: 'Nameplate' }, parts: (s.cooking || []).filter(c => num(c.kw)).map(c => ({ label: c.name || 'Cooking', qty: num(c.kw), qu: 'kW', conn: num(c.kw) * 1000 })) });
-    const drSum = (s.dryers || []).reduce((t, d) => t + num(d.va), 0);
-    if (drSum) lines.push({ ref: '120.82(B)(3)', label: 'Clothes dryer (nameplate)', detail: (s.dryers || []).filter(d => num(d.va)).map(d => `${fmt(num(d.va))} VA`).join(', '), va: drSum, sub: true, x: { qty: (s.dryers || []).filter(d => num(d.va)).length, qu: 'dryers', conn: drSum, basis: 'Nameplate' } });
+    const drSum = (s.dryers || []).reduce((t, d) => t + dryVA(d), 0);
+    if (drSum) lines.push({ ref: '120.82(B)(3)', label: 'Clothes dryer (nameplate)', detail: (s.dryers || []).filter(dryOn).map(d => num(d.va) ? `${fmt(num(d.va))} VA` : 'nameplate not entered → 5,000 VA').join(', '), va: drSum, sub: true, x: { qty: (s.dryers || []).filter(dryOn).length, qu: 'dryers', conn: drSum, basis: 'Nameplate' } });
     const apps = (s.appliances || []).filter(x => num(x.va));
     const appSum = apps.reduce((t, x) => t + num(x.va), 0);
     if (appSum) lines.push({ ref: '120.82(B)(3)–(4)', label: 'Fastened-in-place appliances and motors', detail: `${apps.length} item(s) at nameplate`, va: appSum, sub: true, x: { qty: apps.length, qu: 'items', conn: appSum, basis: 'Nameplate' }, parts: apps.map(a => ({ label: a.name || 'Appliance', conn: num(a.va) })) });
@@ -720,19 +791,25 @@ const LC = (() => {
     lines.push({ ref: '120.82(B)', label: 'General load demand', detail: `${fmt(G)} VA: first 8,000 at 100%, remainder at 40%`, va: gDem, x: { conn: G, basis: 'First 8 kVA at 100%, remainder at 40%' } });
     // (C) heating and cooling — largest of
     const h = hvacParts(s);
+    assumeWarn(s, h, warn);
     const opts = [];
     if (h.cool) opts.push({ d: `A/C or heat pump cooling at 100%: ${h.d('cool')} VA`, va: h.cool, label: 'Cooling at 100%', conn: h.cool, cooling: true });
-    // Heating: every ticked source at its own 120.82(C) percentage, added together, as one option against cooling.
+    // Heating: 120.82(C) takes the largest of its alternatives, each written for one kind of heat: heat pump (with or
+    // without supplemental heat), electric space heat (furnace / strips and space heaters together, 65% for fewer than
+    // four separately controlled units, 40% for four or more), thermal storage at 100% (not combinable). When heat
+    // from different alternatives can run together, no single alternative covers it: the sum is used and the
+    // result is provisional (use the Standard method or get AHJ agreement).
     const hparts = [];
     if (h.comp || h.supp) {
       if (!h.supp) hparts.push({ d: `Heat pump, no supplemental heat, at 100%: ${h.d('comp')} VA`, va: h.comp, label: 'Heat pump, no supplemental heat, at 100%', conn: h.comp });
       else if (h.interlock) hparts.push({ d: `Heat pump interlocked: larger of compressor ${h.d('comp')} or 65% of supplemental ${h.d('supp')} VA`, va: Math.max(h.comp, 0.65 * h.supp), label: 'Heat pump interlocked: larger of compressor or 65% of supplemental', conn: h.comp + h.supp });
       else hparts.push({ d: `Heat pump compressor ${h.d('comp')} at 100% + 65% of supplemental ${h.d('supp')} VA`, va: h.comp + 0.65 * h.supp, label: 'Heat pump compressor at 100% plus 65% of supplemental', conn: h.comp + h.supp });
     }
-    if (h.heat) hparts.push({ d: `Central electric heat at 65%: ${h.d('heat')} VA`, va: 0.65 * h.heat, label: 'Central electric heat at 65%', conn: h.heat });
+    const spaceVA = h.heat + h.xheat, spaceUnits = h.heatUnits + h.xUnits, sf = spaceUnits >= 4 ? 0.4 : 0.65;
+    if (spaceVA) hparts.push({ d: `Electric space heat, ${spaceUnits} separately controlled unit(s) at ${sf * 100}%: ${[h.heat ? 'furnace / strips ' + h.d('heat') : '', h.xheat ? 'space heaters ' + h.d('xheat') : ''].filter(Boolean).join(' + ')} VA`, va: sf * spaceVA,
+      label: spaceUnits >= 4 ? 'Electric space heat, four or more separately controlled units, at 40%' : 'Electric space heat, fewer than four separately controlled units, at 65%', conn: spaceVA });
     if (h.stor) hparts.push({ d: `Thermal storage at 100%: ${h.d('stor')} VA`, va: h.stor, label: 'Thermal storage at 100%', conn: h.stor });
-    if (h.xheat) hparts.push(h.xUnits >= 4 ? { d: `${h.xUnits} separately controlled heaters at 40%: ${h.d('xheat')} VA`, va: 0.4 * h.xheat, label: 'Four or more separately controlled heaters at 40%', conn: h.xheat }
-      : { d: `${h.xUnits} separately controlled heater(s) at 65%: ${h.d('xheat')} VA`, va: 0.65 * h.xheat, label: 'Fewer than four separately controlled heaters at 65%', conn: h.xheat });
+    var mixedHeat = hparts.length > 1;
     if (hparts.length) opts.push(hparts.reduce((o, p) => ({ d: o.d + ' + ' + p.d, va: o.va + p.va, label: o.label + ' + ' + p.label, conn: o.conn + p.conn })));
     if (!opts.length && h.blower) opts.push({ d: 'No electric heat or cooling; air handler / furnace at 100%', va: 0, label: 'Air handler / furnace only', conn: 0 });
     opts.forEach(o => { o.va += h.blower; o.conn += h.blower; });
@@ -740,10 +817,10 @@ const LC = (() => {
     if (opts.length) lines.push({ ref: '120.82(C)', label: 'Heating / A/C (largest option)', detail: opts[0].d + (h.blower ? ` + air handler / furnace ${h.d('blower')} VA` : '') + (opts.length > 1 ? ` (next: ${fmt(opts[1].va)} VA)` : ''), va: opts[0].va,
       x: { conn: opts[0].conn, basis: 'Largest of the 120.82(C) options' + (h.blower ? '; air handler / furnace included at 100%' : '') },
       parts: opts.map((o, i) => ({ label: o.label, conn: o.conn, pct: o.conn ? Math.round(o.va / o.conn * 1000) / 10 : '', va: o.va, basis: i === 0 ? 'Used (largest)' : 'Not used' })) });
-    (s.evse || []).filter(e => num(e.va) || num(e.setpoint)).forEach(e => { const r = evseVA(e); lines.push({ ref: '120.82(D) / 120.57', label: e.name || 'EV charger', detail: r.how + ' at 100%', va: r.va, x: { qty: r.np, qu: 'VA nameplate', conn: r.va, pct: 100, basis: r.basis } }); });
+    (s.evse || []).filter(evOn).forEach(e => { const r = evseVA(e); lines.push({ ref: '120.82(D) / 120.57', label: e.name || 'EV charger', detail: r.how + ' at 100%', va: r.va, x: { qty: r.np, qu: 'VA nameplate', conn: r.va, pct: 100, basis: r.basis } }); });
     overWarn(s, warn);
     const total = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0);
-    const ev120 = (s.evse || []).filter(row => (num(row.va) || num(row.setpoint)) && !is240(row, true)).map(row => ({ va: evseVA(row).va, leg: row.leg }));
+    const ev120 = (s.evse || []).filter(row => evOn(row) && !is240(row, true)).map(row => ({ va: evseVA(row).va, leg: row.leg }));
     const general120 = [...apps, ...oth].filter(row => !is240(row)).map(row => ({
       va: num(row.va) * gDem / G, leg: row.leg
     }));
@@ -751,8 +828,7 @@ const LC = (() => {
     const nonHvac = total - (opts[0]?.va || 0);
     const rate = key => {
       if(key==='supp') return 0.65;
-      if(key==='xheat') return h.xUnits>=4 ? 0.4 : 0.65;
-      if(key==='heat') return 0.65;
+      if(key==='xheat'||key==='heat') return h.heatUnits+h.xUnits>=4 ? 0.4 : 0.65;
       return 1;
     };
     const modeVA = (h.modes.length ? h.modes : [{ keys: [] }]).map(mode => {
@@ -765,7 +841,8 @@ const LC = (() => {
     const needsLegReview = serviceFor(amps(highest)) !== serviceFor(amps(total));
     if(needsLegReview) warn.push(`Heavier-leg estimate: ${amps(highest)} A. Verify the actual leg loads before using this service size.`);
     // 120.82(A) needs a service or feeder of 100 A or more; a one-family service is never smaller (230.79(C)).
-    return finish(lines, total, warn, s, needsLegReview ? ['Heavier-leg estimate changes the Optional service size'] : []);
+    if (mixedHeat) warn.push('Heat from different 120.82(C) alternatives can run together (heat pump, electric space heat, thermal storage). No single alternative covers that, so their sum is used. Use the Standard method, or get the AHJ to agree.');
+    return finish(lines, total, warn, s, [...(needsLegReview ? ['Heavier-leg estimate changes the Optional service size'] : []), ...(mixedHeat ? ['Mixed heat sources are not covered by one 120.82(C) alternative'] : [])]);
   }
 
   // Existing dwelling unit (120.83): adding load to a dwelling with an existing service. NEC 2026 uses one table:
@@ -790,16 +867,17 @@ const LC = (() => {
     [[false, E], [true, N50]].forEach(([nw, arr]) => {
       const tag = nw ? 'New' : 'Existing';
       add(arr, `${tag} cooking equipment (nameplate)`, sumBy(s.cooking, kwVA, nw), '120.83');
-      add(arr, `${tag} clothes dryers (nameplate)`, sumBy(s.dryers, vaOf, nw), '120.83');
+      add(arr, `${tag} clothes dryers (nameplate)`, sumBy(s.dryers, dryVA, nw), '120.83');
       add(arr, `${tag} fastened-in-place appliances and motors (nameplate)`, sumBy(s.appliances, vaOf, nw), '120.83');
       add(arr, `${tag} other loads (nameplate)`, sumBy(s.other, vaOf, nw), '120.83');
     });
-    const ev = (s.evse || []).filter(e => num(e.va) || num(e.setpoint));
+    const ev = (s.evse || []).filter(evOn);
     add(E, `Existing EV chargers (${ev.filter(e => !e.isNew).length})`, ev.filter(e => !e.isNew).reduce((t, e) => t + evseVA(e).va, 0), '120.57');
     add(N80, `New EV chargers (${ev.filter(e => e.isNew).length})`, ev.filter(e => e.isNew).reduce((t, e) => t + evseVA(e).va, 0), '120.57');
     // Heating and cooling: every operating mode (interlocked compressor and strips separately) is run through the
     // whole Table 120.83 calculation with the rest of the load; the mode with the largest result governs.
     const h = hvacParts(s), T = h.tot, sum = a => a.reduce((t, x) => t + x.va, 0);
+    assumeWarn({ ...s, method: 'existing' }, h, warn);
     const is80 = k => k === 'supp' || k === 'heat'; // new central electric resistance heat (heat pump strips, furnace)
     const demand = (e, n5, n8) => { let room = 8000; const e100 = Math.min(e, room); room -= e100; const n5in = Math.min(n5, room); room -= n5in; const n8in = Math.min(n8, room);
       return [e100 + (e - e100) * 0.4, n5in + (n5 - n5in) * 0.5, n8in + (n8 - n8in) * 0.8]; };
@@ -819,6 +897,7 @@ const LC = (() => {
       const connected = [eB + m.e, n5B + m.n5, n8B + m.n8];
       const calculated = demand(...connected);
       m.total = calculated.reduce((sum, va) => sum + va, 0);
+      m.conn = m.e + m.n5 + m.n8;
       const equipment = m.keys.flatMap(k => h.rows120([k]).map(row => ({
         ...row, group: row.isNew ? (is80(k) ? 2 : 1) : 0
       })));
@@ -827,13 +906,17 @@ const LC = (() => {
       })));
       m.heavyVA = m.total + Math.abs(split.A - split.B);
     });
-    const gov = h.modes.reduce((b, m) => !b || m.total > b.total ? m : b, null);
+    // 120.83 takes the larger connected load of air conditioning or space heating; the mode with the larger
+    // connected VA is used. If another mode gives a larger result after the table, that is shown for review.
+    const gov = h.modes.reduce((b, m) => !b || m.conn > b.conn || (m.conn === b.conn && m.total > b.total) ? m : b, null);
     const hname = gov ? gov.label : '';
+    const hiMode = h.modes.find(m => gov && m !== gov && m.total > gov.total + 0.5);
+    if (hiMode) warn.push(`${gov.label} has the larger connected heating or cooling load (${fmt(gov.conn)} VA) and is used (120.83). ${hiMode.label} gives a larger result after the Table 120.83 percentages (${fmt(hiMode.total)} VA against ${fmt(gov.total)} VA). Check which the AHJ wants.`);
     if (gov) { add(E, `Existing ${gov.label.toLowerCase()}`, gov.e, '120.83'); add(N50, `New heating or cooling other than central resistance heat (${gov.label.toLowerCase()})`, gov.n5, '120.83'); add(N80, 'New central electric resistance heat', gov.n8, '120.83'); }
     const e = sum(E), n5 = sum(N50), n8 = sum(N80);
     [[E, 'Existing load'], [N50, 'New load at 50%'], [N80, 'New load at 80%']].forEach(([arr, head]) => arr.forEach(x => lines.push({ ref: x.ref, label: x.label, detail: head, va: x.va, sub: true, x: { conn: x.va, basis: head } })));
     let room = 8000; const e100 = Math.min(e, room); room -= e100; const n5in = Math.min(n5, room); room -= n5in; const n8in = Math.min(n8, room);
-    lines.push({ ref: 'Table 120.83', label: 'First 8 kVA of existing and new load at 100%', detail: `${fmt(e100 + n5in + n8in)} VA` + (h.modes.length > 1 ? ` (${hname} governs; results by mode: ${h.modes.map(m => `${m.label} ${fmt(m.total)} VA`).join(', ')})` : ''), va: e100 + n5in + n8in, x: { conn: e100 + n5in + n8in, pct: 100, basis: 'Filled with existing load first' } });
+    lines.push({ ref: 'Table 120.83', label: 'First 8 kVA of existing and new load at 100%', detail: `${fmt(e100 + n5in + n8in)} VA` + (h.modes.length > 1 ? ` (${hname} has the larger connected load; by mode, connected / result: ${h.modes.map(m => `${m.label} ${fmt(m.conn)} / ${fmt(m.total)} VA`).join(', ')})` : ''), va: e100 + n5in + n8in, x: { conn: e100 + n5in + n8in, pct: 100, basis: 'Filled with existing load first' } });
     if (e > e100) lines.push({ ref: 'Table 120.83', label: 'Remainder of existing load at 40%', detail: `${fmt(e - e100)} VA × 40%`, va: (e - e100) * 0.4, x: { conn: e - e100, pct: 40, basis: 'Existing load' } });
     if (n5 > n5in) lines.push({ ref: 'Table 120.83', label: 'Other new load at 50%', detail: `${fmt(n5 - n5in)} VA × 50%`, va: (n5 - n5in) * 0.5, x: { conn: n5 - n5in, pct: 50, basis: 'New load other than EVSE and central resistance heat' } });
     if (n8 > n8in) lines.push({ ref: 'Table 120.83', label: 'New EV chargers and central electric resistance heat at 80%', detail: `${fmt(n8 - n8in)} VA × 80%`, va: (n8 - n8in) * 0.8, x: { conn: n8 - n8in, pct: 80, basis: 'New EVSE and new central electric resistance space heating' } });
@@ -841,14 +924,20 @@ const LC = (() => {
       ['cooking', 'dryers', 'appliances', 'other', 'evse', 'hvCool', 'hvComp', 'hvSupp', 'hvHeat', 'hvStore', 'hvAir', 'hvSpace']
         .some(key => (s[key] || []).some(row => row.isNew && (num(row.va) || num(row.kw) || num(row.setpoint))));
     if (!hasNew) warn.push('No loads are marked New. Tick New on each load being added so Table 120.83 applies the right percentage.');
-    warn.push('Table 120.83 percentages (100% of the first 8 kVA, 40% existing, 80% new EVSE and central resistance heat, 50% other new load) are from summaries of NFPA 70-2026. Check them against the adopted code book.');
+    warn.push('The order in which existing and new load fill the first 8 kVA at 100% is not set by Table 120.83; existing load is placed first, which is the conservative allocation.');
     overWarn(s, warn);
     const total = lines.filter(l => !l.sub).reduce((t, l) => t + l.va, 0);
     const heavyMode = modes.reduce((largest, mode) => mode.heavyVA > largest.heavyVA ? mode : largest);
     const legA = amps(heavyMode.heavyVA);
     if (legA > amps(total)) warn.push(`Heavier leg: about ${legA} A with ${heavyMode.label.toLowerCase()} running. Each demand group's reduction is allocated proportionally to its loads. Verify the panel assignments.`);
-    const res = finish(lines, total, warn, s, heavyMode.heavyVA / V > 600 ? ['Heavier leg is over 600 A'] : []);
-    const svc = parseInt(s.existSvc) || 0;
+    const svc = parseInt(s.existSvc) || 0, prov = [];
+    if (heavyMode.heavyVA / V > 600) prov.push('Heavier leg is over 600 A');
+    // 120.83(3)(e) takes EVSE at nameplate: a charger with no rating is estimated at 7,200 VA and the result is provisional.
+    if (ev.some(e => !num(e.setpoint) && evseVA(e).unknown)) { prov.push('EV charger nameplate not entered'); warn.push('An EV charger has no nameplate rating, so 7,200 VA is used as an estimate. 120.83 uses the nameplate: enter it before relying on the result.'); }
+    // Checking an existing service: 120 V loads have to be on their actual panel legs, not placed by the calculator.
+    const noLeg = fixedLegLoads.filter(x => x.va && x.leg !== 'A' && x.leg !== 'B').length + modes.some(m => m.keys.some(k => h.rows120([k]).some(r => r.va && r.leg !== 'A' && r.leg !== 'B')));
+    if (svc && noLeg) { prov.push('120 V loads without a set panel leg'); warn.push('Set the actual panel leg (A or B) on each 120 V load. The existing-service check needs the real panel layout, not the calculator\'s placement.'); }
+    const res = finish(lines, total, warn, s, prov);
     // The existing service has to carry the heavier leg too: when that leg is over the rating, the service is
     // reported as too small on the heavier leg rather than adequate.
     res.service = serviceFor(Math.max(res.amps, legA));
@@ -886,6 +975,7 @@ const LC = (() => {
         }
       }
     }
+    if ((s.dryers || []).some(d => dryOn(d) && !num(d.va))) reasons.push('A dryer has no nameplate rating, so 5,000 VA is used. Enter the nameplate, or remove the row if there is no electric dryer');
     if (s._missingEvRating) reasons.push('An EV charger needs a nameplate rating or a confirmed listed-system limit');
     if (ambiguousInterlock(s)) reasons.push('Multi-unit heat-pump interlocks need a system-by-system review. The estimate includes all compressor and supplemental heat loads');
     return [...new Set(reasons)];
@@ -919,6 +1009,8 @@ const HVL=[['hvCool','cool','Cooling (A/C or heat pump)','A/C condenser','Add co
 const HEATSRC=[['heatpump','Heat pump'],['furnace','Central electric furnace / strips'],['storage','Electric thermal storage'],['space','Space heaters (baseboard, wall, bath)']];
 const airDefault=(h=S.hvac)=>{const x=h.heatSrc||{}; return !!(x.heatpump||x.furnace||x.storage);};
 function migrateHV(o){
+  // 120.53: older saves had one confirmation for all appliances (with a VA filter); move it onto each row.
+  if('rated53' in o){ (o.appliances||[]).forEach(a=>{ if(a.r53==null||a.r53==='') a.r53=o.rated53===true&&+a.va>=(a.motor?696:500); }); delete o.rated53; }
   const h=o.hvac=o.hvac||{};
   HVL.forEach(([key,f,,name])=>{
     if(!Array.isArray(o[key])) o[key]=[];
@@ -937,7 +1029,7 @@ function migrateHV(o){
   ['heatType','heat','units','spaceV240','spaceLeg','heatNew','heatQty'].forEach(k=>delete o.hvac[k]);
   o.hvac.heatSrc={heatpump:false,furnace:false,storage:false,space:false,...o.hvac.heatSrc};
   HVL.forEach(([key])=>{ if(!Array.isArray(o[key])) o[key]=[]; });
-  // Saves and spreadsheets from before the Note 4 confirmation: a ticked Note 4 box counts as confirmed.
+  // Saves and spreadsheets from before the Note 6 confirmation: a ticked Note 6 box counts as confirmed.
   if(o.cookCombine===true&&o.cookVerified===undefined) o.cookVerified=true;
   return o;
 }
