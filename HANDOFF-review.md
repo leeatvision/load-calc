@@ -2,55 +2,67 @@
 
 **For:** another AI reviewer (GPT or similar) checking work done by Claude.
 **Date:** 2026-12-11
-**Repo:** `leeatvision/load-calc`. Everything through round 9 and the fixes from your review of `6405f0d` is merged to `main` and deployed to GitHub Pages. **Review the latest `main`** (the round-9 review table at the end of Section 3).
+**Repo:** `leeatvision/load-calc`. Everything through round 9 and the fixes from your review of `6405f0d` is merged to `main` and deployed to GitHub Pages. **Review `4ea7150`** (the round-9 review table at the end of Section 3).
 **App file:** `index.html`, a single page holding both the calculation engine and the UI. `scripts/build.mjs` fills in brand placeholders and writes `_site/`.
 **Round 1:** your first review produced the findings listed in Section 3. Rounds 2 and 3 added the service neutral and the existing-dwelling method. **Round 4** answers your round-3 findings; see the round-3 table at the end of Section 3. **Round 5** answers your review of `bf17fb3`; see the round-5 table at the end of Section 3. **Round 6** is GPT's own closeout of its consolidated audit of `6f89623` (GPT wrote the code; Claude applied it, reviewed it and fixed two problems); see the round-6 table at the end of Section 3, `CLOSEOUT-review.md`, and the regression suite `load-calc-audit.mjs` in the repo. **Round 7** (Claude, at the user's request): several electric heat sources in one house instead of one heat type, and a phone layout fix; see the round-7 table at the end of Section 3, followed by GPT's round-7 closeout (two fixes) and, in Section 7a, the list of code-book checks. **Round 8:** those checks were made against the NFPA 70-2026 text (read by ChatGPT through NFPA's free-access viewer, since Claude has no access) and the rulings are implemented; see the round-8 table at the end of Section 3 and the ruling column in Section 7a. **Round 9** answers GPT's review of `1d2221a` (four permit-use gaps and wording); see the round-9 table at the end of Section 3. Sections 4 to 9 and the appendix are updated to the current code. **Code edition: everything is calculated per NFPA 70-2026 (NEC 2026), Article 120.**
 
 ---
 
-## 1. What you are being asked to do (round 9 review)
+## 1. What you are being asked to do (review of the round-9 fixes)
 
-Please review **round 9** at `6405f0d` independently. Don't take Claude's conclusions on trust. Round 9 answers your review of `1d2221a`; each finding and what was done is in the **round-9 table at the end of Section 3**. Earlier rounds were reviewed before and are background.
+Please review **`main` at `4ea7150`** independently. Don't take Claude's conclusions on trust. This commit answers your review of `6405f0d`. Each finding and what was done is in the **"Round-9 review" table at the end of Section 3** (R9-7 to R9-13). Round 9 itself (R9-1 to R9-6) is the table just above it, and earlier rounds are background.
 
 The user is an electrical contractor in **Colorado** (NEC 2026 in force since Aug 1, 2026). The calculator covers a **one-family dwelling on a 120/240 V single-phase service**: **Standard** (Part III), **Optional** (120.82), **Existing dwelling** (120.83) and the **service neutral** (120.61).
 
 **Please check:**
 
-1. **R9-1, 120.6 question.** Heating and cooling count as noncoincident only when the user answers "No" to "Can heating and cooling run at the same time?". Unanswered means only the larger counts, and the result is provisional. "Yes" counts both.
-   - Is "provisional until answered" the right default, or should unanswered count both?
-   - With "Yes", is the combination right in each method?
-     - Standard and Existing: every heating mode also carries the cooling. The air handler is counted once. The 25% motor allowance comes from that mode's motors.
-     - Optional: the heating option plus cooling at 100%.
-   - Should "No" need anything more, such as a note of the controls?
-2. **R9-2, separately controlled units.** Optional takes 40% only when four or more units (thermostats) are entered; otherwise 65%. Old jobs whose heat type was "separately controlled space heaters" carry that unit count into the new field.
-   - Is that carry-over acceptable?
-   - Should the count also cap at the number of pieces of equipment?
-3. **R9-3, 120.53.** Old jobs with the one-time confirmation now open with no rows ticked, at 100%, with a prompt. Is that enough?
-4. **R9-4, 120.7.** There are three choices: none or not known, a listed system controlling only the chargers, or a system that also monitors other loads.
-   - Setpoints are used only for the second.
-   - The third uses nameplate and is marked for manual review.
-   - Does the chargers-only case correctly allow the setting to replace the nameplate under 120.7?
-   - Is anything needed for a chargers-only system that controls several chargers to one shared limit? Today the user enters each row's setting.
-5. **R9-5, legs.** Is the "legs as entered / legs estimated for N of M" wording on the neutral line clear enough for a permit reviewer? It appears on the screen, in the PDF notes and in the Excel note.
-6. **Regressions.** Anything round 9 broke. Areas to look at:
-   - Excel import and export: the new rows `hv.together`, `hv.ctrlUnits` and `ev.pcs`; an old `ev.ems` row is read and ignored.
-   - Old saves.
-   - The phone layout: two new HVAC fields and the EV select.
+1. **R9-7, combined heating and cooling.** In Optional and Existing, heating and cooling added together is now a provisional planning estimate. A warning also gives the code-only result: the 120.82(C) largest option, or the 120.83 larger connected load. Standard counting both stays final.
+   - Is that the right split?
+   - Is the code-only figure computed and labeled correctly?
+   - Should Standard also flag anything?
+2. **R9-10, the 120.6 answer.** The choices are:
+   - **Unanswered:** both counted, provisional.
+   - **"No: interlock or controls"** or **"No: unlikely (finding)"**, each with a recorded basis note.
+   - **"Yes or not sure":** both counted.
+
+   Each answer is tied to a fingerprint of the heating and cooling equipment (sources, interlock, every row's VA and Qty). Any change makes the answer stale, so it is asked again.
+   - Is the fingerprint too strict or too loose? For example, a name change doesn't invalidate the answer, but a VA change does.
+   - Should a "No" without a basis note be provisional? Today it only prints a request to record the basis.
+3. **R9-8 / R9-11, separately controlled units.**
+   - The count must be a whole number from 1 to the furnace and space-heater units entered. Anything else stays at 65% and is provisional.
+   - A count carried from an old file is only a suggestion until it is retyped.
+   - A confirmed count goes stale when the heater rows change.
+
+   Is capping at the equipment count right, given that a multi-section heater is entered one row per section?
+4. **R9-9, EV load management (chargers-only system).**
+   - "Each charger's own limit" counts per charger. "One limit shared by the row" counts the setting once. Unanswered, with Qty over 1, is provisional.
+   - Each setting is checked against 80% of the entered monitored overcurrent device. Blank gives a note only.
+   - Is the 80% comparison the right test? It uses the setting in amps at 240 V, or 120 V for a 120 V charger.
+   - Should a blank device rating be provisional?
+5. **R9-12 / R9-13 and exports.**
+   - Excel choice cells must match exactly, ignoring case and spacing.
+   - The Existing tab says "actual panel legs as entered".
+   - A stale answer or count isn't exported as current.
+
+   Any regressions in Excel or PDF export and import, old saves, or the phone layout?
 
 **Cases to try.** All are covered in `load-calc-audit.mjs`:
 
 | Case | Expected |
 |---|---|
-| 2,000 ft², furnace 10,000 VA, A/C 9,600 VA, question unanswered | Both counted (as with Yes), provisional in all three methods |
-| Same, "No: interlock or controls" | Standard 16,925 VA, 100 A (cooling + 25% motor governs). Optional 17,800 VA |
-| Same, "Yes" | Standard 26,925 VA, 125 A (final). Optional 24,300 VA and Existing combined: provisional planning estimates, with the code-only figure shown |
-| Optional, four 2,500 VA baseboards, units blank or 1 | 6,500 VA, with a note about the units field |
-| Same, 4 units entered | 4,000 VA |
-| Old save: global 120.53 Yes, four 600 VA appliances | 2,400 VA at 100% and a prompt to tick each row |
-| EV 11,520 VA, setpoint 7,680, chargers-only system | 7,680 VA |
-| Same, system also monitors other loads | 11,520 VA, provisional (manual review) |
-| Room A/C 1,400 VA at 120 V on Auto | Auto-leg note; neutral says "legs estimated" |
-| Annex D D1(a), D1(b), D2(a), D2(b), D2(c) | Unchanged (Section 9a) |
+| Optional: thermal storage 8,000 VA + A/C 9,600 VA, "Yes" | 120.82(C) line 17,600 VA; provisional; warning gives the largest-option-alone result |
+| Same, "No: interlock or controls" | Final |
+| Existing, same equipment, "Yes" | Provisional; warning gives the 120.83 comparison result alone; detail not labeled "larger connected load" |
+| 2,000 ft², furnace 10,000 VA, A/C 9,600 VA, unanswered | Both counted (HVAC line 19,600 VA), provisional |
+| Same, answered "interlock", then the A/C changed to 12,000 VA | Stale: both counted (22,000 VA), provisional, "answer again" |
+| Optional, one 10 kVA furnace, count 4, "4.5", "4x", "0" or "four" | 6,500 VA (65%); provisional for invalid entries |
+| Four 2,500 VA baseboards, count 4 confirmed | 4,000 VA. Change a heater row → 65% until reconfirmed |
+| Old file: "separately controlled space heaters", 5 units | Count shown as a suggestion; 65% until confirmed |
+| Chargers-only system, Qty 2 × 11,520 VA, setpoint 7,680 | Unanswered: 15,360 VA, provisional. Shared: 7,680 VA. Each: 15,360 VA |
+| Setting 9,600 VA (40 A) with a 40 A / 50 A monitored device | 40 A: provisional (above 32 A). 50 A: final |
+| "Also other loads", no setpoint | Nameplate; note: no load-management credit, system not checked |
+| Excel `ev.pcs` = "Chargers only?"; `hv.ctrlUnits` = "4xyz" | Read as None with a warning; count kept as "4xyz", 65%, provisional |
+| Annex D D1(a), D1(b), D2(a), D2(b), D2(c); tsaielectro; PowerEstimator | Unchanged (Section 9a), with the 120.6 question answered as the printed examples treat it |
 
 **To run the checks:**
 
@@ -72,7 +84,7 @@ It should print 287/287.
 - **Bugs:** give the input, the expected result and the actual result.
 - Label each finding **must fix**, **should fix** or **note**.
 
-Section 10 has the full calculation engine source. The UI and Excel code is in `index.html` at `6405f0d`.
+Section 10 has the full calculation engine source. The UI and Excel code is in `index.html` at `4ea7150`.
 
 ---
 
@@ -97,7 +109,7 @@ Section 10 has the full calculation engine source. The UI and Excel code is in `
 | `82aa072`, `e44dfe3` | **Round 8**: NFPA 70-2026 code-book rulings C1–C13 implemented (Section 3, round-8 table); Annex D2(b) regression. |
 | `1d2221a` | Thousands separators in VA, setpoint and floor-area inputs. |
 | `6405f0d` | **Round 9**: GPT review of `1d2221a` (Section 3, round-9 table). |
-| (this merge) | **Round-9 review fixes** (Section 3, round-9 review table). |
+| `4ea7150` | **Round-9 review fixes** (Section 3, round-9 review table). |
 
 ---
 
