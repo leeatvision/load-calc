@@ -67,17 +67,22 @@ input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--accent)
 .fields.stack label.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);align-items:center;gap:12px}
 .hvgroup{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 .hvh{font-size:15px;font-weight:700;margin:0;color:var(--ink)}
+.srcs{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 16px}
+.srcs legend{font-size:14px;font-weight:600;color:var(--ink);padding:0;margin-bottom:8px}
+.srcs .lg-note{font-weight:400;color:var(--muted)}
 .fields.stack>.chk{grid-column:1/-1}
 .rows{display:flex;flex-direction:column;gap:8px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) 64px 120px 48px 44px;gap:8px;align-items:center}
 .row.nomotor{grid-template-columns:minmax(0,1fr) 64px 120px 44px}
 .row.ev{grid-template-columns:minmax(0,1fr) 64px 120px 120px 44px}
-.rowhead{font-size:13px;font-weight:600;color:var(--muted)}
+.rowhead{font-size:13px;font-weight:600;color:var(--muted);align-items:end}
+/* Labels sit on the box below: text labels start where the input text starts; tick-box labels are centred on the box and stay on one line. */
+.rowhead span:not(.ck){padding-left:13px}
 .rows{--qw:64px;--nw:120px;--cw:48px;--xw:44px;--lw:64px}
 .row select.leg{width:100%;min-width:0;padding:6px 2px;font:inherit;-webkit-appearance:none;appearance:none;text-align:center;text-align-last:center;border:1px solid var(--field);border-radius:6px;background:var(--surface);color:inherit}
 .row select.leg:disabled{opacity:.45}
 .rows>.row{grid-template-columns:var(--tpl)}
-.rowhead .ck{text-align:center}
+.rowhead .ck{text-align:center;white-space:nowrap;justify-self:center}
 .chk{display:flex;align-items:flex-start;gap:10px;font-size:14px;color:var(--ink);min-width:0}
 .chk input{margin-top:1px}
 .row .chk{justify-content:center;align-items:center}
@@ -89,7 +94,8 @@ input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--accent)
 .add:hover{border-color:var(--accent)}
 @media (max-width:520px){.wrap{padding-block:12px 96px}h1{font-size:24px}.code{font-size:12px}section.card{padding:14px 12px}.tab{flex:1 1 0;min-width:0;white-space:normal;padding:10px 6px 8px;font-size:15px}.tab small{display:block;margin:2px 0 0}.btn{min-height:44px}.plate{padding:14px}.plate .svc{font-size:46px}.ws td:first-child{padding-left:12px}.ws td{padding-right:12px}.actions,.compare,.meta{padding-left:12px;padding-right:12px}.compare{margin-left:0;margin-right:0}.status{padding-left:12px;padding-right:12px}
 .fields{grid-template-columns:minmax(0,1fr)}label.f{justify-content:flex-start}.fields.stack label.f{display:flex;flex-direction:column;align-items:stretch;gap:6px}
-.rows{--qw:42px;--nw:80px;--cw:34px;--xw:36px;--lw:44px}.rows>.row{grid-template-columns:var(--tplm);row-gap:6px}.rows>.row>input:first-child{grid-column:1/-1}.rows>.rowhead>span:first-child{display:none}.rows>.row:not(.rowhead){padding-bottom:8px;border-bottom:1px solid var(--line)}.row{grid-template-columns:minmax(0,1fr) 42px 72px 30px 40px;gap:6px}.row.nomotor{grid-template-columns:minmax(0,1fr) 42px 84px 40px}.row.ev{grid-template-columns:minmax(0,1fr) 42px 66px 66px 40px}.row .x{width:40px}.rowhead{font-size:12px;line-height:1.2}.row input{padding-left:6px;padding-right:6px}.row input.qty{text-align:center}}
+.rows{--qw:42px;--nw:80px;--cw:34px;--xw:40px;--lw:44px}.rows>.row:not(.rowhead){position:relative}.rows>.row>input:first-child{height:44px;width:calc(100% - 46px)}.rows input[type=number]{-moz-appearance:textfield;appearance:textfield}.rows input[type=number]::-webkit-inner-spin-button,.rows input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.rows>.row>.x{position:absolute;top:0;right:0;width:40px;height:44px}.rows>.rowhead>span:last-child{display:none}.rows>.rowhead>span:not(.ck){padding-left:7px}.rows>.row{grid-template-columns:var(--tplm);row-gap:6px}.rows>.row>input:first-child{grid-column:1/-1}.rows>.rowhead>span:first-child{display:none}.rows>.row:not(.rowhead){padding-bottom:8px;border-bottom:1px solid var(--line)}.row{grid-template-columns:minmax(0,1fr) 42px 72px 30px 40px;gap:6px}.row.nomotor{grid-template-columns:minmax(0,1fr) 42px 84px 40px}.row.ev{grid-template-columns:minmax(0,1fr) 42px 66px 66px 40px}.row .x{width:40px}.rowhead{font-size:12px;line-height:1.2}.row input{padding-left:6px;padding-right:6px}.row input.qty{text-align:center}}
+@media (max-width:380px){.rows>.row{column-gap:4px}.rows{--cw:32px}}
 details.job summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 details.job summary::-webkit-details-marker{display:none}
 details.job summary .tog{font-size:13px;color:var(--accent-text);font-weight:600}
@@ -370,21 +376,35 @@ const LC = (() => {
   // "240 V", else no, so an unknown load counts on the neutral.
   const is240 = (r, dflt) => r.v240 != null && r.v240 !== '' ? !!r.v240 && r.v240 !== 'false' : dflt != null ? dflt : /240\s*V\b/i.test(r.name || '');
 
-  const ambiguousInterlock = s => s.hvac?.heatType === 'heatpump' && s.hvac.interlock &&
-    ['hvComp', 'hvSupp'].some(key => (s[key] || []).reduce((count, row) =>
-      count + (num(row.va) ? qtyOf(row) : 0), 0) > 1);
+  // Electric heat sources are ticked separately in hvac.heatSrc (heat pump, central furnace / strips, thermal
+  // storage, space heaters), so one house can have several. Older saves held a single hvac.heatType, kept thermal
+  // storage in the furnace list, and entered space heaters as one total VA with a unit count; convert those.
+  const HEAT_SRC = ['heatpump', 'furnace', 'storage', 'space'];
+  function normHeat(s) {
+    if (!s || (s.hvac && s.hvac.heatSrc)) return s;
+    const h = { ...(s.hvac || {}) }, t = h.heatType || 'none', o = { ...s, hvac: h };
+    if (t === 'storage') { o.hvStore = [...(Array.isArray(s.hvStore) ? s.hvStore : []), ...(Array.isArray(s.hvHeat) ? s.hvHeat : num(h.heat) ? [{ name: 'Thermal storage', qty: h.heatQty || 1, va: h.heat }] : [])]; o.hvHeat = []; }
+    if (t === 'space') { const u = Math.max(1, parseInt(h.units) || 1), tv = num(h.heat);
+      o.hvSpace = tv ? [{ name: 'Space heaters', qty: u, va: tv / u, v240: h.spaceV240, leg: h.spaceLeg || undefined, isNew: !!h.heatNew }] : []; }
+    h.heatSrc = { heatpump: t === 'heatpump', furnace: t === 'furnace', storage: t === 'storage',
+      space: t === 'space' || (Array.isArray(o.hvSpace) && o.hvSpace.some(r => num(r.va))) };
+    return o;
+  }
 
-  function hvacParts(s) {
-    const h = s.hvac || {}, over = s._over || [];
+  const ambiguousInterlock = s0 => { const s = normHeat(s0); return !!(s.hvac?.heatSrc?.heatpump && s.hvac.interlock &&
+    ['hvComp', 'hvSupp'].some(key => (s[key] || []).reduce((count, row) =>
+      count + (num(row.va) ? qtyOf(row) : 0), 0) > 1)); };
+
+  function hvacParts(s0) {
+    const s = normHeat(s0), h = s.hvac || {}, src = h.heatSrc || {}, over = s._over || [];
     // Each HVAC category is a list of rows {name, qty, va each}; older saves held one VA field plus <field>Qty.
     const rowsOf = (key, f) => (Array.isArray(s[key]) ? s[key] : [{ va: h[f], qty: h[f + 'Qty'] }])
       .map(r => ({ q: qtyOf(r, over), va: num(r.va), isNew: !!r.isNew, v240: r.v240, leg: r.leg })).filter(r => r.va);
-    const space = h.heatType === 'space';
-    const L = { cool: rowsOf('hvCool', 'cool'), comp: rowsOf('hvComp', 'hpComp'), supp: rowsOf('hvSupp', 'hpSupp'), blower: rowsOf('hvAir', 'blower'),
-      heat: space ? (num(h.heat) ? [{ q: 1, va: num(h.heat), isNew: !!h.heatNew, v240: h.spaceV240, leg: h.spaceLeg }] : []) : rowsOf('hvHeat', 'heat'),
-      // Other electric heat that can run with the main system (baseboard, wall or bath heaters). Not used when
-      // the main heat is already separately controlled space heaters.
-      xheat: space || !Array.isArray(s.hvSpace) ? [] : rowsOf('hvSpace', '') };
+    // Only the ticked heat sources count. heat = central furnace / strips, stor = thermal storage, xheat = space
+    // heaters (baseboard, wall, bath or other separately controlled heaters).
+    const on = (k, key, f) => src[k] ? rowsOf(key, f) : [];
+    const L = { cool: rowsOf('hvCool', 'cool'), comp: on('heatpump', 'hvComp', 'hpComp'), supp: on('heatpump', 'hvSupp', 'hpSupp'), blower: rowsOf('hvAir', 'blower'),
+      heat: on('furnace', 'hvHeat', 'heat'), stor: on('storage', 'hvStore', ''), xheat: on('space', 'hvSpace', '') };
     // tot(k) sums a category; tot(k, true/false) sums only its new / existing rows (120.83).
     const tot = (k, nw) => L[k].reduce((t, r) => t + (nw == null || r.isNew === nw ? r.q * r.va : 0), 0);
     const big = k => L[k].reduce((m, r) => Math.max(m, r.va), 0);
@@ -392,27 +412,28 @@ const LC = (() => {
     const d = k => { const rs = L[k]; if (!rs.length) return '0'; if (rs.length === 1 && rs[0].q === 1) return fmt(rs[0].va);
       return rs.map(r => r.q > 1 ? `${r.q} × ${fmt(r.va)}` : fmt(r.va)).join(' + ') + ` = ${fmt(tot(k))}`; };
     // Air handler wiring: a gas furnace blower (no electric heat) defaults to 120 V; an electric air handler to 240 V.
-    const airDflt = h.heatType !== 'none';
+    const airDflt = !!(src.heatpump || src.furnace || src.storage);
     const air120 = L.blower.filter(r => !is240(r, airDflt)).reduce((t, r) => t + r.q * r.va, 0);
     const motorsFor = (key, label, default240) => L[key].map(row => ({
       n: label, va: row.va, v120: !is240(row, default240)
     }));
-    // 120 V rows of a mode, one item per unit, for the leg and neutral calculations. Cooling and other electric
-    // heat default to 240 V; the air handler defaults by heat type (a gas furnace blower is 120 V).
-    const rows120 = keys => keys.flatMap(k => (['cool', 'xheat', 'blower'].includes(k) || (k === 'heat' && space)) ? L[k].filter(r => !is240(r, k === 'blower' ? airDflt : true))
-      .flatMap(r => Array.from({ length: r.q }, () => ({ n: NAME[k], va: r.va, motor: k !== 'xheat' && k !== 'heat', leg: r.leg, isNew: r.isNew }))) : []);
+    // 120 V rows of a mode, one item per unit, for the leg and neutral calculations. Cooling and space heaters
+    // default to 240 V; the air handler defaults by heat source (a gas furnace blower is 120 V).
+    const rows120 = keys => keys.flatMap(k => ['cool', 'xheat', 'blower'].includes(k) ? L[k].filter(r => !is240(r, k === 'blower' ? airDflt : true))
+      .flatMap(r => Array.from({ length: r.q }, () => ({ n: NAME[k], va: r.va, motor: k !== 'xheat', leg: r.leg, isNew: r.isNew }))) : []);
     const xUnits = L.xheat.reduce((t, r) => t + r.q, 0);
-    // Operating modes. Each lists the categories that run together. Interlocked heat pump: compressor and strips
-    // are separate modes. The air handler runs in every mode; other electric heat joins every heating mode.
-    const NAME = { heat: { furnace: 'Electric furnace / strips', storage: 'Thermal storage', space: 'Space heaters' }[h.heatType] || 'Electric heat', comp: 'Heat pump compressor', supp: 'Supplemental heat', xheat: 'Other electric heat', cool: 'A/C or heat pump cooling', blower: 'Air handler / furnace' };
+    // Operating modes. Each lists the categories that run together. All ticked heat sources run together in
+    // heating; an interlocked heat pump gives two heating modes (compressor only, strips only), each with the other
+    // heat sources. The air handler runs in every mode.
+    const NAME = { heat: 'Electric furnace / strips', stor: 'Thermal storage', comp: 'Heat pump compressor', supp: 'Supplemental heat', xheat: 'Space heaters', cool: 'A/C or heat pump cooling', blower: 'Air handler / furnace' };
     const tot0 = k => tot(k);
-    const heatModes = [];
-    if (['furnace', 'storage', 'space'].includes(h.heatType) && tot0('heat')) heatModes.push({ keys: ['heat'], label: NAME.heat });
-    if (h.heatType === 'heatpump') {
-      if (h.interlock && !ambiguousInterlock(s) && tot0('supp') && tot0('comp')) { heatModes.push({ keys: ['comp'], label: 'Heat pump compressor (strips locked out)' }); heatModes.push({ keys: ['supp'], label: 'Supplemental heat (compressor locked out)' }); }
-      else { const k = ['comp', 'supp'].filter(x => tot0(x)); if (k.length) heatModes.push({ keys: k, label: k.length > 1 ? 'Heat pump compressor + supplemental heat' : NAME[k[0]] }); }
-    }
-    if (tot0('xheat')) { if (heatModes.length) heatModes.forEach(m => { m.keys.push('xheat'); m.label += ' + other electric heat'; }); else heatModes.push({ keys: ['xheat'], label: 'Other electric heat' }); }
+    const join = ks => ks.map((k, i) => i ? NAME[k].toLowerCase() : NAME[k]).join(' + ');
+    const heatModes = [], hp = ['comp', 'supp'].filter(k => tot0(k)), base = ['heat', 'stor', 'xheat'].filter(k => tot0(k));
+    const plus = base.length ? ' + ' + join(base).toLowerCase() : '';
+    if (hp.length === 2 && h.interlock && !ambiguousInterlock(s)) {
+      heatModes.push({ keys: ['comp', ...base], label: 'Heat pump compressor (strips locked out)' + plus });
+      heatModes.push({ keys: ['supp', ...base], label: 'Supplemental heat (compressor locked out)' + plus });
+    } else if (hp.length || base.length) heatModes.push({ keys: [...hp, ...base], label: join([...hp, ...base]) });
     heatModes.forEach(m => m.kind = 'heat');
     const modes = [...heatModes, ...(tot0('cool') ? [{ kind: 'cool', keys: ['cool'], label: 'Cooling' }] : [])];
     if (!modes.length && tot0('blower')) modes.push({ kind: 'air', keys: [], label: 'Air handler / furnace only' });
@@ -421,9 +442,9 @@ const LC = (() => {
       m.desc = m.keys.map(k => `${NAME[k]} ${d(k)}`).join(' + ') + ' VA';
       m.motors = [...(m.keys.includes('comp') ? [{ n: 'Heat pump compressor', va: big('comp') }] : []), ...(m.keys.includes('cool') ? motorsFor('cool', 'A/C compressor', true) : []),
         ...(m.keys.includes('blower') ? motorsFor('blower', 'Air handler / furnace blower', airDflt) : [])]; });
-    return { blower: tot('blower'), cool: tot('cool'), type: h.heatType, heat: tot('heat'), comp: tot('comp'), supp: tot('supp'), xheat: tot('xheat'), xUnits,
+    return { blower: tot('blower'), cool: tot('cool'), src, heat: tot('heat'), stor: tot('stor'), comp: tot('comp'), supp: tot('supp'), xheat: tot('xheat'), xUnits,
       blowerEach: big('blower'), coolEach: big('cool'), compEach: big('comp'), d, tot, modes, air120, rows120,
-      interlock: !!h.interlock && !ambiguousInterlock(s), units: Math.max(1, parseInt(h.units) || 1) };
+      interlock: !!h.interlock && !ambiguousInterlock(s) };
   }
 
   // A row with Qty > 1 is counted as that many separate units, so count-based rules
@@ -436,7 +457,7 @@ const LC = (() => {
   }
   // EV setpoints count only when the user confirms a listed load-management system enforces them (120.7);
   // otherwise they are dropped here and a warning says so.
-  const prep = s => { const over = [], ev = s.evEms ? s.evse : (s.evse || []).map(e => ({ ...e, setpoint: '' }));
+  const prep = s0 => { const s = normHeat(s0), over = [], ev = s.evEms ? s.evse : (s.evse || []).map(e => ({ ...e, setpoint: '' }));
     return { ...s, _inputProblems: inputProblems(s), _missingEvRating: (s.evse || []).some(e => num(e.setpoint) && !num(e.va) && !s.evEms), _over: over, cooking: expandQty(s.cooking, over), dryers: expandQty(s.dryers, over), appliances: expandQty(s.appliances, over), evse: expandQty(ev, over), other: expandQty(s.other, over) }; };
   // Warnings every method shares: quantities over the limit, the laundry minimum, EV setpoints above nameplate.
   function commonWarn(s, warn) {
@@ -580,21 +601,18 @@ const LC = (() => {
     const h = hvacParts(s);
     const opts = [];
     if (h.cool) opts.push({ d: `A/C or heat pump cooling at 100%: ${h.d('cool')} VA`, va: h.cool, label: 'Cooling at 100%', conn: h.cool, cooling: true });
-    if (h.type === 'heatpump') {
-      if (!h.supp) opts.push({ d: `Heat pump, no supplemental heat, at 100%: ${h.d('comp')} VA`, va: h.comp, label: 'Heat pump, no supplemental heat, at 100%', conn: h.comp });
-      else if (h.interlock) opts.push({ d: `Heat pump interlocked: larger of compressor ${h.d('comp')} or 65% of supplemental ${h.d('supp')} VA`, va: Math.max(h.comp, 0.65 * h.supp), label: 'Heat pump interlocked: larger of compressor or 65% of supplemental', conn: h.comp + h.supp });
-      else opts.push({ d: `Heat pump compressor ${h.d('comp')} at 100% + 65% of supplemental ${h.d('supp')} VA`, va: h.comp + 0.65 * h.supp, label: 'Heat pump compressor at 100% plus 65% of supplemental', conn: h.comp + h.supp });
+    // Heating: every ticked source at its own 120.82(C) percentage, added together, as one option against cooling.
+    const hparts = [];
+    if (h.comp || h.supp) {
+      if (!h.supp) hparts.push({ d: `Heat pump, no supplemental heat, at 100%: ${h.d('comp')} VA`, va: h.comp, label: 'Heat pump, no supplemental heat, at 100%', conn: h.comp });
+      else if (h.interlock) hparts.push({ d: `Heat pump interlocked: larger of compressor ${h.d('comp')} or 65% of supplemental ${h.d('supp')} VA`, va: Math.max(h.comp, 0.65 * h.supp), label: 'Heat pump interlocked: larger of compressor or 65% of supplemental', conn: h.comp + h.supp });
+      else hparts.push({ d: `Heat pump compressor ${h.d('comp')} at 100% + 65% of supplemental ${h.d('supp')} VA`, va: h.comp + 0.65 * h.supp, label: 'Heat pump compressor at 100% plus 65% of supplemental', conn: h.comp + h.supp });
     }
-    if (h.type === 'furnace' && h.heat) opts.push({ d: `Central electric heat at 65%: ${h.d('heat')} VA`, va: 0.65 * h.heat, label: 'Central electric heat at 65%', conn: h.heat });
-    if (h.type === 'space' && h.heat) opts.push(h.units >= 4 ? { d: `${h.units} separately controlled heaters at 40%: ${fmt(h.heat)} VA`, va: 0.4 * h.heat, label: 'Four or more separately controlled heaters at 40%', conn: h.heat }
-      : { d: `${h.units} separately controlled heater(s) at 65%: ${fmt(h.heat)} VA`, va: 0.65 * h.heat, label: 'Fewer than four separately controlled heaters at 65%', conn: h.heat });
-    if (h.type === 'storage' && h.heat) opts.push({ d: `Thermal storage at 100%: ${h.d('heat')} VA`, va: h.heat, label: 'Thermal storage at 100%', conn: h.heat });
-    // Other electric heat that runs with the main system: added to every heating option as separately
-    // controlled units (65%, or 40% for four or more units).
-    if (h.xheat) { const xf = h.xUnits >= 4 ? 0.4 : 0.65, xt = `${h.xUnits} other separately controlled heater(s) at ${xf * 100}%: ${h.d('xheat')} VA`;
-      const heatOpts = opts.filter(o => !o.cooling);
-      if (heatOpts.length) heatOpts.forEach(o => { o.d += ' + ' + xt; o.label += ' + other electric heat at ' + xf * 100 + '%'; o.va += xf * h.xheat; o.conn += h.xheat; });
-      else opts.push({ d: xt, va: xf * h.xheat, label: 'Other electric heat at ' + xf * 100 + '%', conn: h.xheat }); }
+    if (h.heat) hparts.push({ d: `Central electric heat at 65%: ${h.d('heat')} VA`, va: 0.65 * h.heat, label: 'Central electric heat at 65%', conn: h.heat });
+    if (h.stor) hparts.push({ d: `Thermal storage at 100%: ${h.d('stor')} VA`, va: h.stor, label: 'Thermal storage at 100%', conn: h.stor });
+    if (h.xheat) hparts.push(h.xUnits >= 4 ? { d: `${h.xUnits} separately controlled heaters at 40%: ${h.d('xheat')} VA`, va: 0.4 * h.xheat, label: 'Four or more separately controlled heaters at 40%', conn: h.xheat }
+      : { d: `${h.xUnits} separately controlled heater(s) at 65%: ${h.d('xheat')} VA`, va: 0.65 * h.xheat, label: 'Fewer than four separately controlled heaters at 65%', conn: h.xheat });
+    if (hparts.length) opts.push(hparts.reduce((o, p) => ({ d: o.d + ' + ' + p.d, va: o.va + p.va, label: o.label + ' + ' + p.label, conn: o.conn + p.conn })));
     if (!opts.length && h.blower) opts.push({ d: 'No electric heat or cooling; air handler / furnace at 100%', va: 0, label: 'Air handler / furnace only', conn: 0 });
     opts.forEach(o => { o.va += h.blower; o.conn += h.blower; });
     opts.sort((a, b) => b.va - a.va);
@@ -613,8 +631,7 @@ const LC = (() => {
     const rate = key => {
       if(key==='supp') return 0.65;
       if(key==='xheat') return h.xUnits>=4 ? 0.4 : 0.65;
-      if(key==='heat'&&h.type==='space') return h.units>=4 ? 0.4 : 0.65;
-      if(key==='heat'&&h.type==='furnace') return 0.65;
+      if(key==='heat') return 0.65;
       return 1;
     };
     const modeVA = (h.modes.length ? h.modes : [{ keys: [] }]).map(mode => {
@@ -662,7 +679,7 @@ const LC = (() => {
     // Heating and cooling: every operating mode (interlocked compressor and strips separately) is run through the
     // whole Table 120.83 calculation with the rest of the load; the mode with the largest result governs.
     const h = hvacParts(s), T = h.tot, sum = a => a.reduce((t, x) => t + x.va, 0);
-    const is80 = k => k === 'supp' || (k === 'heat' && h.type === 'furnace'); // new central electric resistance heat
+    const is80 = k => k === 'supp' || k === 'heat'; // new central electric resistance heat (heat pump strips, furnace)
     const demand = (e, n5, n8) => { let room = 8000; const e100 = Math.min(e, room); room -= e100; const n5in = Math.min(n5, room); room -= n5in; const n8in = Math.min(n8, room);
       return [e100 + (e - e100) * 0.4, n5in + (n5 - n5in) * 0.5, n8in + (n8 - n8in) * 0.8]; };
     const eB = sum(E), n5B = sum(N50), n8B = sum(N80);
@@ -691,7 +708,7 @@ const LC = (() => {
     });
     const gov = h.modes.reduce((b, m) => !b || m.total > b.total ? m : b, null);
     const hname = gov ? gov.label : '';
-    if (gov) { add(E, `Existing ${gov.label.toLowerCase()}`, gov.e, '120.83'); add(N50, `New ${gov.label.toLowerCase()} (other than central resistance heat)`, gov.n5, '120.83'); add(N80, 'New central electric resistance heat', gov.n8, '120.83'); }
+    if (gov) { add(E, `Existing ${gov.label.toLowerCase()}`, gov.e, '120.83'); add(N50, `New heating or cooling other than central resistance heat (${gov.label.toLowerCase()})`, gov.n5, '120.83'); add(N80, 'New central electric resistance heat', gov.n8, '120.83'); }
     const e = sum(E), n5 = sum(N50), n8 = sum(N80);
     [[E, 'Existing load'], [N50, 'New load at 50%'], [N80, 'New load at 80%']].forEach(([arr, head]) => arr.forEach(x => lines.push({ ref: x.ref, label: x.label, detail: head, va: x.va, sub: true, x: { conn: x.va, basis: head } })));
     let room = 8000; const e100 = Math.min(e, room); room -= e100; const n5in = Math.min(n5, room); room -= n5in; const n8in = Math.min(n8, room);
@@ -700,7 +717,7 @@ const LC = (() => {
     if (n5 > n5in) lines.push({ ref: 'Table 120.83', label: 'Other new load at 50%', detail: `${fmt(n5 - n5in)} VA × 50%`, va: (n5 - n5in) * 0.5, x: { conn: n5 - n5in, pct: 50, basis: 'New load other than EVSE and central resistance heat' } });
     if (n8 > n8in) lines.push({ ref: 'Table 120.83', label: 'New EV chargers and central electric resistance heat at 80%', detail: `${fmt(n8 - n8in)} VA × 80%`, va: (n8 - n8in) * 0.8, x: { conn: n8 - n8in, pct: 80, basis: 'New EVSE and new central electric resistance space heating' } });
     const hasNew = nsq || nsa || s.hvac?.heatNew ||
-      ['cooking', 'dryers', 'appliances', 'other', 'evse', 'hvCool', 'hvComp', 'hvSupp', 'hvHeat', 'hvAir', 'hvSpace']
+      ['cooking', 'dryers', 'appliances', 'other', 'evse', 'hvCool', 'hvComp', 'hvSupp', 'hvHeat', 'hvStore', 'hvAir', 'hvSpace']
         .some(key => (s[key] || []).some(row => row.isNew && (num(row.va) || num(row.kw) || num(row.setpoint))));
     if (!hasNew) warn.push('No loads are marked New. Tick New on each load being added so Table 120.83 applies the right percentage.');
     warn.push('Table 120.83 percentages (100% of the first 8 kVA, 40% existing, 80% new EVSE and central resistance heat, 50% other new load) are from summaries of NFPA 70-2026. Check them against the adopted code book.');
@@ -730,7 +747,7 @@ const LC = (() => {
   // A result is provisional when an input is missing or outside what the calculator handles; the UI and the
   // exports mark it so it is not taken as final.
   function inputProblems(s) {
-    const LIST_KEYS = ['cooking', 'dryers', 'appliances', 'other', 'evse', 'hvCool', 'hvComp', 'hvSupp', 'hvHeat', 'hvAir', 'hvSpace'];
+    const LIST_KEYS = ['cooking', 'dryers', 'appliances', 'other', 'evse', 'hvCool', 'hvComp', 'hvSupp', 'hvHeat', 'hvStore', 'hvAir', 'hvSpace'];
     // Spreadsheet warnings stay until the entry they came from is corrected in the form (the UI then removes them).
     const reasons = [...(s.importProblems || []), ...Object.values(s.importIssues || {}),
       ...LIST_KEYS.flatMap(k => (s[k] || []).filter(r => r && r.importIssue).map(r => r.importIssue)), ...(s._inputProblems || [])];
@@ -749,7 +766,6 @@ const LC = (() => {
       }
     }
     if (s._missingEvRating) reasons.push('An EV charger needs a nameplate rating or a confirmed listed-system limit');
-    if (s.hvac?.heatType === 'space' && s.hvac.spaceV240 === false && num(s.hvac.units) > 1) reasons.push('Confirm leg loading for multiple 120 V space heaters. The estimate treats their total as one load');
     if (ambiguousInterlock(s)) reasons.push('Multi-unit heat-pump interlocks need a system-by-system review. The estimate includes all compressor and supplemental heat loads');
     return [...new Set(reasons)];
   }
@@ -765,7 +781,7 @@ const LC = (() => {
     const a = num(sqft) * 3 / 120; return { va: num(sqft) * 3, c15: Math.ceil(a / 15), c20: Math.ceil(a / 20) };
   }
 
-  return { standard, optional, existing, circuits, cooking, amps, fmt, is240 };
+  return { standard, optional, existing, circuits, cooking, amps, fmt, is240, normHeat, HEAT_SRC };
 })();
 
 
@@ -778,16 +794,20 @@ const example=()=>({method:'optional',newSqft:'',existSvc:'',newSa:'',rated53:tr
   cooking:[{name:'Cooktop',kw:7.4},{name:'Wall oven',kw:4.8}],
   dryers:[{name:'Dryer',va:5600}],
   appliances:[{name:'Water heater',va:4500,motor:false,v240:true},{name:'Dishwasher',va:1200,motor:false},{name:'Disposal',va:900,motor:true},{name:'Built-in microwave',va:1500,motor:false}],
-  hvac:{heatType:'heatpump',heat:'',interlock:false,units:1},
-  hvCool:[{name:'Heat pump (cooling)',qty:1,va:5760}],hvComp:[{name:'Heat pump',qty:1,va:5760}],hvSupp:[{name:'Heat strips',qty:1,va:10000}],hvHeat:[],hvAir:[{name:'Air handler',qty:1,va:1200}],hvSpace:[],
+  hvac:{heatSrc:{heatpump:true,furnace:false,storage:false,space:false},interlock:false},
+  hvCool:[{name:'Heat pump (cooling)',qty:1,va:5760}],hvComp:[{name:'Heat pump',qty:1,va:5760}],hvSupp:[{name:'Heat strips',qty:1,va:10000}],hvHeat:[],hvStore:[],hvAir:[{name:'Air handler',qty:1,va:1200}],hvSpace:[],
   evse:[{name:'Garage EV charger',va:11520,setpoint:''}],
   other:[]});
-const blank=()=>({method:S?S.method:'optional',newSqft:'',existSvc:'',newSa:'',rated53:false,job:Object.fromEntries(JOB_FIELDS.map(f=>[f[0],''])),sqft:'',sa:2,laundry:1,cookCombine:false,cooking:[{name:'Range',kw:''}],dryers:[{name:'Dryer',va:''}],appliances:[{name:'Water heater',va:'',motor:false,v240:true}],hvac:{heatType:'none',heat:'',interlock:false,units:1},hvCool:[{name:'A/C condenser',qty:1,va:''}],hvComp:[],hvSupp:[],hvHeat:[],hvAir:[{name:'Air handler',qty:1,va:''}],hvSpace:[],evse:[],evEms:false,other:[]});
+const blank=()=>({method:S?S.method:'optional',newSqft:'',existSvc:'',newSa:'',rated53:false,job:Object.fromEntries(JOB_FIELDS.map(f=>[f[0],''])),sqft:'',sa:2,laundry:1,cookCombine:false,cooking:[{name:'Range',kw:''}],dryers:[{name:'Dryer',va:''}],appliances:[{name:'Water heater',va:'',motor:false,v240:true}],hvac:{heatSrc:{heatpump:false,furnace:false,storage:false,space:false},interlock:false},hvCool:[{name:'A/C condenser',qty:1,va:''}],hvComp:[],hvSupp:[],hvHeat:[],hvStore:[],hvAir:[{name:'Air handler',qty:1,va:''}],hvSpace:[],evse:[],evEms:false,other:[]});
 // HVAC lists. Older saves held hvac.cool, hpComp, hpSupp, heat (furnace or storage) and blower as single
 // VA fields with an optional <field>Qty; move each into a one-row list.
 const HVL=[['hvCool','cool','Cooling (A/C or heat pump)','A/C condenser','Add cooling unit'],['hvComp','hpComp','Heat pump compressor','Heat pump','Add heat pump'],
-  ['hvSupp','hpSupp','Supplemental heat','Heat strips','Add supplemental heat'],['hvHeat','heat','Electric heat','Electric furnace','Add heater'],['hvAir','blower','Air handler / furnace','Air handler','Add air handler / furnace'],
-  ['hvSpace','','Other electric heat that can run at the same time (baseboard, wall or bath heaters)','Baseboard heater','Add heater']];
+  ['hvSupp','hpSupp','Supplemental heat','Heat strips','Add supplemental heat'],['hvHeat','heat','Central electric furnace / strips','Electric furnace','Add furnace'],
+  ['hvStore','','Electric thermal storage','Thermal storage','Add storage heater'],
+  ['hvSpace','','Space heaters (baseboard, wall, bath or other separately controlled heaters)','Baseboard heater','Add heater'],['hvAir','blower','Air handler / furnace','Air handler','Add air handler / furnace']];
+// Electric heat sources, each ticked on its own (hvac.heatSrc). A house can have several.
+const HEATSRC=[['heatpump','Heat pump'],['furnace','Central electric furnace / strips'],['storage','Electric thermal storage'],['space','Space heaters (baseboard, wall, bath)']];
+const airDefault=(h=S.hvac)=>{const x=h.heatSrc||{}; return !!(x.heatpump||x.furnace||x.storage);};
 function migrateHV(o){
   const h=o.hvac=o.hvac||{};
   HVL.forEach(([key,f,,name])=>{
@@ -801,6 +821,12 @@ function migrateHV(o){
     if(f!=='heat'||h.heatType!=='space') delete h[f];
     delete h[f+'Qty'];
   });
+  // One heat type → heat-source tick boxes; space heaters total → a space-heater row; storage → its own list.
+  Object.assign(o,LC.normHeat(o));
+  ['heat','units','spaceV240','spaceLeg','heatNew'].forEach(k=>{ const iss=o.importIssues&&o.importIssues['hvac.'+k]; if(iss){ delete o.importIssues['hvac.'+k]; (o.importProblems=o.importProblems||[]).push(iss); } });
+  ['heatType','heat','units','spaceV240','spaceLeg','heatNew','heatQty'].forEach(k=>delete o.hvac[k]);
+  o.hvac.heatSrc={heatpump:false,furnace:false,storage:false,space:false,...o.hvac.heatSrc};
+  HVL.forEach(([key])=>{ if(!Array.isArray(o[key])) o[key]=[]; });
   // Saves and spreadsheets from before the Note 4 confirmation: a ticked Note 4 box counts as confirmed.
   if(o.cookCombine===true&&o.cookVerified===undefined) o.cookVerified=true;
   return o;
@@ -818,7 +844,7 @@ const MM={optional:{name:'Optional method',short:'Optional',lbl:'Optional method
   existing:{name:'Existing dwelling',short:'Existing',lbl:'Existing dwelling · 120.83',pdf:'Existing dwelling adding load, NEC 2026 120.83',sheet:'Existing 120.83',sub:'NEC 2026 120.83, existing one-family dwelling adding load, 120/240 V single-phase'}};
 const otherM=m=>m==='optional'?'standard':'optional';
 const methodOf=v=>/exist/i.test(String(v))?'existing':/stand/i.test(String(v))?'standard':'optional';
-const anyNew=(st=S)=>!!+st.newSa||['cooking','dryers','appliances','evse','other','hvCool','hvComp','hvSupp','hvHeat','hvAir','hvSpace'].some(k=>(st[k]||[]).some(r=>r.isNew))||!!st.hvac.heatNew||!!+st.newSqft;
+const anyNew=(st=S)=>!!+st.newSa||['cooking','dryers','appliances','evse','other','hvCool','hvComp','hvSupp','hvHeat','hvStore','hvAir','hvSpace'].some(k=>(st[k]||[]).some(r=>r.isNew))||!!+st.newSqft;
 
 const LISTS={
   cooking:{cols:[['name','text','Appliance'],['qty','number','Qty'],['kw','number','kW each']],blank:{name:'',qty:1,kw:''},add:'Add cooking appliance'},
@@ -833,7 +859,7 @@ LISTS.hvAir.v240=true; LISTS.hvCool.v240=true; LISTS.hvSpace.v240=true; // untic
 // Widths come from CSS variables on .rows so phones get narrower columns.
 // Default for the 240 V-only box until the user sets it: EV chargers yes; air handler yes unless the heat is gas
 // (no electric heat), where the furnace blower is 120 V; everything else no unless its name says 240 V.
-const v240Default=key=>key==='evse'||key==='hvCool'||key==='hvSpace'?true:key==='hvAir'?S.hvac.heatType!=='none':undefined;
+const v240Default=key=>key==='evse'||key==='hvCool'||key==='hvSpace'?true:key==='hvAir'?airDefault():undefined;
 function renderList(key){
   const cfg=LISTS[key], box=$('list-'+key), arr=S[key], ex=S.method==='existing';
   const checks=[...(cfg.motor?[['motor','Motor']]:[]),...(cfg.v240?[['v240','240 V']]:[]),...(ex?[['isNew','New']]:[])];
@@ -842,7 +868,8 @@ function renderList(key){
   // --tpl: one line per row. --tplm (phones): the name gets its own line and the rest share the next one.
   const rest=cfg.cols.slice(1), ck=checks.map(()=>' var(--cw)').join('')+(legs?' var(--lw)':'');
   const tpl=`minmax(0,1fr) ${rest.map(c=>c[0]==='qty'?'var(--qw)':'var(--nw)').join(' ')}${ck} var(--xw)`;
-  const tplm=`${rest.map((c,i)=>c[0]==='qty'?'var(--qw)':i===1?'minmax(0,1fr)':'var(--nw)').join(' ')}${ck} var(--xw)`;
+  // Phones: the remove button sits on the name line, so the second line is only the values and tick boxes.
+  const tplm=`${rest.map(c=>c[0]==='qty'?'var(--qw)':'minmax(0,1fr)').join(' ')}${ck}`;
   const st=`style="--tpl:${tpl};--tplm:${tplm}"`;
   let h='';
   if(arr.length) h+=`<div class="row rowhead" ${st}>`+cfg.cols.map(c=>`<span>${c[2]}</span>`).join('')+checks.map(c=>`<span class="ck">${c[1]}</span>`).join('')+(legs?'<span class="ck">Leg</span>':'')+'<span></span></div>';
@@ -863,21 +890,17 @@ function renderJob(){
   if(any) $('jobbox').open=true;
 }
 function renderHVAC(){
-  const h=S.hvac, t=h.heatType;
-  const f=(id,l,v,extra='')=>`<label class="f"${extra}>${l}<input type="number" min="0" step="any" inputmode="decimal" id="hv-${id}" data-hv="${id}" value="${esc(v)}"></label>`;
-  // Electric heat first: it decides which equipment lists show.
-  let x=`<label class="f">Electric heat<select id="hv-heatType" data-hv="heatType">
-    ${[['none','None (gas, etc.)'],['heatpump','Heat pump'],['furnace','Central electric furnace / strips'],['space','Separately controlled space heaters'],['storage','Electric thermal storage']].map(o=>`<option value="${o[0]}"${t===o[0]?' selected':''}>${o[1]}</option>`).join('')}</select></label>`;
-  if(t==='space') x+=f('heat','Total heater VA',h.heat)+`<label class="f">Number of units<input type="number" min="1" step="1" id="hv-units" data-hv="units" value="${esc(h.units)}"></label>`
-    +`<label class="chk"><input type="checkbox" data-hv="spaceV240" ${h.spaceV240!==false?'checked':''}> Space heaters are 240 V only</label>
-      <label class="f">120 V space-heater leg<select data-hv="spaceLeg"><option value="">Auto (combined load)</option><option ${h.spaceLeg==='A'?'selected':''}>A</option><option ${h.spaceLeg==='B'?'selected':''}>B</option></select></label>`
-    +(S.method==='existing'?`<label class="chk"><input type="checkbox" id="hv-heatNew" data-hv="heatNew" ${h.heatNew?'checked':''}> These space heaters are new</label>`:'');
-  const show=['hvCool',...(t==='heatpump'?['hvComp','hvSupp']:[]),...(t==='furnace'||t==='storage'?['hvHeat']:[]),...(t!=='space'?['hvSpace']:[]),'hvAir'];
+  const h=S.hvac, src=h.heatSrc||(h.heatSrc={heatpump:false,furnace:false,storage:false,space:false});
+  // Electric heat first: tick every kind in the house. Each ticked kind shows its equipment list.
+  let x=`<fieldset class="srcs"><legend>Electric heat <span class="lg-note">Tick every kind in the house. None for gas heat.</span></legend>`
+    +HEATSRC.map(([k,l])=>`<label class="chk"><input type="checkbox" id="hv-src-${k}" data-src="${k}" ${src[k]?'checked':''}> ${l}</label>`).join('')+`</fieldset>`;
+  const show=['hvCool',...(src.heatpump?['hvComp','hvSupp']:[]),...(src.furnace?['hvHeat']:[]),...(src.storage?['hvStore']:[]),...(src.space?['hvSpace']:[]),'hvAir'];
   show.forEach(k=>{ const L=HVL.find(z=>z[0]===k);
     if(!S[k]) S[k]=[];
-    if(!S[k].length&&!['hvCool','hvAir','hvSpace'].includes(k)) S[k].push({...LISTS[k].blank,name:k==='hvHeat'&&t==='storage'?'Thermal storage':LISTS[k].blank.name});
-    x+=`<div class="hvgroup"><h3 class="hvh">${k==='hvHeat'?(t==='storage'?'Thermal storage':'Central electric furnace / strips'):L[2]}</h3><div class="rows" id="list-${k}"></div></div>`; });
-  $('hvacfields').innerHTML=x+(t==='heatpump'?`<label class="chk" style="grid-column:1/-1"><input type="checkbox" id="hv-interlock" data-hv="interlock" ${h.interlock?'checked':''}> Compressor and supplemental heat are prevented from running together</label>`:'');
+    if(!S[k].length&&!['hvCool','hvAir'].includes(k)) S[k].push({...LISTS[k].blank});
+    x+=`<div class="hvgroup"><h3 class="hvh">${L[2]}</h3><div class="rows" id="list-${k}"></div></div>`;
+    if(k==='hvSupp') x+=`<label class="chk"><input type="checkbox" id="hv-interlock" data-hv="interlock" ${h.interlock?'checked':''}> Compressor and supplemental heat are prevented from running together</label>`; });
+  $('hvacfields').innerHTML=x;
   show.forEach(renderList);
 }
 function renderMethodText(){
@@ -886,8 +909,8 @@ function renderMethodText(){
   $('appHint').textContent=std?'Water heater, dishwasher, disposal, built-in microwave, well or pool pump, hot tub. Four or more rated 500 W or ¼ hp or more are taken at 75% once you confirm their nameplates below; smaller ones stay at 100%. Tick Motor so the largest motor gets its 25% (120.50). Tick 240 V for loads with no neutral (for the 120.61 neutral). Leave out HVAC equipment.':'Water heater, dishwasher, disposal, built-in microwave, well or pool pump, hot tub. Nameplate VA, added to the general load. Tick 240 V for loads with no neutral (for the 120.61 neutral). Leave out HVAC equipment.'+nw;
   $('hvacRef').textContent=ex?'120.83':std?'120.51 · 120.60':'120.82(C)';
   $('hvacHint').textContent=ex?'The larger of heating or cooling counts at nameplate. Past the first 8 kVA, existing equipment is taken at 40%, new central electric resistance heat (furnace, strips) at 80% and other new equipment at 50%. Tick New on equipment being added.'
-    :std?'Heating and cooling are noncoincident, so only the larger is used, comparing each side with its 25% motor allowance. Air handler / furnace VA is added to both sides, and counts on its own with gas heat; untick its 240 V box when the blower is 120 V so it goes into the neutral. Other electric heat that can run alongside (baseboard, bath heaters) is added to every heating case. Add a row for each unit, or use Qty for identical units. Several heat pumps are treated as one system for the interlock.'
-    :'The largest of the 120.82(C) options is used. Central heat counts at 65%, heat pump supplemental at 65%, four or more separately controlled heaters at 40%. Air handler / furnace VA is added at 100%, and counts on its own with gas heat. Add a row for each unit, or use Qty for identical units.';
+    :std?'Heating and cooling are noncoincident, so only the larger is used, comparing each side with its 25% motor allowance. Air handler / furnace VA is added to both sides, and counts on its own with gas heat; untick its 240 V box when the blower is 120 V so it goes into the neutral. Tick every electric heat source in the house: all of them are added together for heating (with an interlocked heat pump, compressor and strips are checked separately). Add a row for each unit, or use Qty for identical units. Several heat pumps are treated as one system for the interlock.'
+    :'Heating is every ticked source at its own 120.82(C) percentage, added together: heat pump compressor 100% and supplemental 65%, central furnace 65%, thermal storage 100%, space heaters 65% (40% for four or more units). The larger of heating or cooling is used. Air handler / furnace VA is added at 100%, and counts on its own with gas heat. Add a row for each unit, or use Qty for identical units.';
   $('otherRef').textContent=ex?'120.83':std?'at 100%':'120.82(B)(3)';
   $('otherHint').textContent=std?'Any other load to carry at 100% (sauna, shop equipment, a load you want kept out of the 75% appliance group). Tick Motor for a motor load so it is considered for the 25% largest-motor allowance.':'Any other nameplate load (shop equipment, sauna, sub-panel loads). Added to the general load.'+nw;
   $('combineWrap').hidden=!std; $('rated53Wrap').hidden=!std;
@@ -933,12 +956,13 @@ function clearImport(at){
 }
 document.addEventListener('input',e=>{
   const t=e.target, d=t.dataset;
-  clearImport(d.l?{list:d.l,i:+d.i}:d.hv?{field:'hvac.'+d.hv}:d.job?{field:'job.'+d.job}:{field:t.id});
+  clearImport(d.l?{list:d.l,i:+d.i}:d.src?{field:'hvac.src'}:d.hv?{field:'hvac.'+d.hv}:d.job?{field:'job.'+d.job}:{field:t.id});
   if(d.l){S[d.l][+d.i][d.k]=t.type==='checkbox'?t.checked:t.value;
     if(d.l==='appliances' && ['name','va','qty','motor'].includes(d.k)){ S.rated53=false; $('rated53').checked=false; }
     if(d.l==='cooking'){ S.cookVerified=false; $('cookCombine').checked=false; } if(d.k==='v240'&&document.getElementById(d.l+'-'+d.i+'-leg')) renderList(d.l);}
   else if(d.job){S.job[d.job]=t.value;}
-  else if(d.hv){S.hvac[d.hv]=t.type==='checkbox'?t.checked:t.value; if(d.hv==='heatType'){renderHVAC();}}
+  else if(d.src){S.hvac.heatSrc={...S.hvac.heatSrc,[d.src]:t.checked}; renderHVAC();}
+  else if(d.hv){S.hvac[d.hv]=t.type==='checkbox'?t.checked:t.value;}
   else if(['sqft','sa','laundry','newSqft','existSvc','newSa'].includes(t.id)){S[t.id]=t.value;}
   else if(t.id==='rated53'){S.rated53=t.checked;}
   else if(t.id==='cookCombine'){S.cookCombine=t.checked; S.cookVerified=t.checked;}
@@ -946,7 +970,6 @@ document.addEventListener('input',e=>{
   else return;
   touched(); renderResult();
 });
-document.addEventListener('change',e=>{ if(e.target.dataset.hv==='heatType'||e.target.type==='checkbox'){ /* handled on input */ } });
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,summary'); if(!b) return;
   if(b.dataset.jump){ $(b.dataset.jump).scrollIntoView({behavior:'smooth',block:'start'}); return; }
@@ -1202,8 +1225,8 @@ const U_POWER=['VA','W','kVA','kW','A'], U_KW=['kW','kVA','VA','W','A'], U_AREA=
 const FIX={
   'job.company':['job','company','text'],'job.customer':['job','customer','text'],'job.address':['job','address','text'],'job.city':['job','city','text'],'job.permit':['job','permit','text'],'job.preparedBy':['job','preparedBy','text'],'job.license':['job','license','text'],'job.date':['job','date','date'],'job.notes':['job','notes','text'],
   'dw.sqft':[null,'sqft','area'],'dw.sa':[null,'sa','int'],'dw.laundry':[null,'laundry','int'],'dw.method':[null,'method','method'],'dw.newSqft':[null,'newSqft','area'],'dw.existSvc':[null,'existSvc','int'],'dw.newSa':[null,'newSa','int'],'dw.rated53':[null,'rated53','yesno'],'dw.cookCombine':[null,'cookCombine','yesno'],'dw.cookVerified':[null,'cookVerified','yesno'],
-  'hv.cool':['hvac','cool','power'],'hv.heatType':['hvac','heatType','heat'],'hv.hpComp':['hvac','hpComp','power'],'hv.hpSupp':['hvac','hpSupp','power'],'hv.heat':['hvac','heat','power'],'hv.units':['hvac','units','int'],'hv.blower':['hvac','blower','power'],'hv.interlock':['hvac','interlock','yesno'],'hv.heatNew':['hvac','heatNew','yesno'],'hv.spaceV240':['hvac','spaceV240','yesno'],'hv.spaceLeg':['hvac','spaceLeg','text'],'ev.ems':[null,'evEms','yesno']};
-const LIST_ID={cooking:'cooking',dryer:'dryers',appliance:'appliances',ev:'evse',other:'other',hvcool:'hvCool',hvcomp:'hvComp',hvsupp:'hvSupp',hvheat:'hvHeat',hvair:'hvAir',hvspace:'hvSpace'};
+  'hv.cool':['hvac','cool','power'],'hv.heatType':['hvac','heatType','heat'],'hv.hpComp':['hvac','hpComp','power'],'hv.hpSupp':['hvac','hpSupp','power'],'hv.heat':['hvac','heat','power'],'hv.units':['hvac','units','int'],'hv.blower':['hvac','blower','power'],'hv.interlock':['hvac','interlock','yesno'],'hv.heatNew':['hvac','heatNew','yesno'],'hv.spaceV240':['hvac','spaceV240','yesno'],'hv.spaceLeg':['hvac','spaceLeg','text'],'hv.src.heatpump':['hvac','heatpump','src'],'hv.src.furnace':['hvac','furnace','src'],'hv.src.storage':['hvac','storage','src'],'hv.src.space':['hvac','space','src'],'ev.ems':[null,'evEms','yesno']};
+const LIST_ID={cooking:'cooking',dryer:'dryers',appliance:'appliances',ev:'evse',other:'other',hvcool:'hvCool',hvcomp:'hvComp',hvsupp:'hvSupp',hvheat:'hvHeat',hvstore:'hvStore',hvair:'hvAir',hvspace:'hvSpace'};
 // Convert a value written in `unit` to the calculator's unit for that kind of field.
 function convert(val,unit,kind,warn,where,volts=240){
   const n=numOrBlank(val); if(n===''||n==null){ if(String(val??'').trim()) warn.push(where+': invalid numeric value'); return ''; }
@@ -1266,16 +1289,13 @@ function inputsWS(wb,logo,S){
   put('dw.cookCombine','Dwelling','Cooktop and ovens as one range (Note 4)',S.cookCombine?'Yes':'No','',{list:['Yes','No'],note:'Standard method only'});
   put('dw.cookVerified','Dwelling','Confirm Note 4 equipment and shared circuit',S.cookVerified?'Yes':'No','',{list:['Yes','No']});
   band=2;
-  put('hv.heatType','Heating and cooling','Electric heat type',(HEAT.find(x=>x[0]===h.heatType)||HEAT[0])[1],'',{list:HEAT.map(x=>x[1])});
-  put('hv.heat','Heating and cooling','Space heaters total',h.heatType==='space'?N(h.heat):'','VA',{fmt:VA,units:U_POWER,note:'Space heaters only: total VA of all heaters'});
-  put('hv.units','Heating and cooling','Number of space heaters',N(h.units),'count',{fmt:'0',note:'Space heaters only'});
-  put('hv.heatNew','Heating and cooling','Space heaters are new (existing dwelling)',h.heatNew?'Yes':'No','',{list:['Yes','No'],note:'Existing-dwelling method, space heaters only'});
-  put('hv.spaceV240','Heating and cooling','Space heaters are 240 V only',h.spaceV240!==false?'Yes':'No','',{list:['Yes','No']});
-  put('hv.spaceLeg','Heating and cooling','120 V space-heater leg',h.spaceLeg||'','',{list:['A','B']});
-  const HVNOTE={hvCool:'Cooling (A/C or heat pump)',hvComp:'Heat pump compressor',hvSupp:'Supplemental heat (heat pump)',hvHeat:'Electric furnace / strips or thermal storage',hvAir:'Air handler / furnace. 240 V = No for a 120 V blower (neutral)',hvSpace:'Other electric heat that runs alongside the main heat'};
-  const hvRows=[['hvCool',1],['hvComp',h.heatType==='heatpump'],['hvSupp',h.heatType==='heatpump'],['hvHeat',h.heatType==='furnace'||h.heatType==='storage'],['hvSpace',0],['hvAir',1]];
-  hvRows.forEach(([k,rel])=>{ const rows=(S[k]||[]).length?S[k]:(rel?[LISTS[k].blank]:[]);
-    rows.forEach(x=>put(k.toLowerCase(),'Heating and cooling',x.name||'',N(x.va),'VA',{qty:Math.max(1,parseInt(x.qty)||1),fmt:VA,units:U_POWER,isNew:x.isNew?'Yes':'No',note:HVNOTE[k],...(['hvAir','hvCool','hvSpace'].includes(k)?{v240:LC.is240(x,k==='hvAir'?h.heatType!=='none':true)?'Yes':'No',leg:x.leg||''}:{})})); });
+  const src=h.heatSrc||{};
+  HEATSRC.forEach(([k,l])=>put('hv.src.'+k,'Heating and cooling','Electric heat: '+l,src[k]?'Yes':'No','',{list:['Yes','No'],note:'Yes for every electric heat source in the house; its equipment rows count only when Yes'}));
+  const HVNOTE={hvCool:'Cooling (A/C or heat pump)',hvComp:'Heat pump compressor',hvSupp:'Supplemental heat (heat pump)',hvHeat:'Central electric furnace / strips',hvStore:'Electric thermal storage',hvAir:'Air handler / furnace. 240 V = No for a 120 V blower (neutral)',hvSpace:'Space heaters (baseboard, wall, bath). 240 V = No for a 120 V heater'};
+  // Equipment of an unticked heat source isn't written: it would not count.
+  const hvRows=[['hvCool',1],['hvComp',src.heatpump],['hvSupp',src.heatpump],['hvHeat',src.furnace],['hvStore',src.storage],['hvSpace',src.space],['hvAir',1]];
+  hvRows.forEach(([k,rel])=>{ if(!rel) return; const rows=(S[k]||[]).length?S[k]:[LISTS[k].blank];
+    rows.forEach(x=>put(k.toLowerCase(),'Heating and cooling',x.name||'',N(x.va),'VA',{qty:Math.max(1,parseInt(x.qty)||1),fmt:VA,units:U_POWER,isNew:x.isNew?'Yes':'No',note:HVNOTE[k],...(['hvAir','hvCool','hvSpace'].includes(k)?{v240:LC.is240(x,k==='hvAir'?airDefault(h):true)?'Yes':'No',leg:x.leg||''}:{})})); });
   put('hv.interlock','Heating and cooling','Compressor and supplemental interlocked',h.interlock?'Yes':'No','',{list:['Yes','No'],note:'Heat pump only'});
   band=3; (S.cooking||[]).forEach(x=>put('cooking','Cooking',x.name||'',N(x.kw),'kW',{isNew:x.isNew?'Yes':'No',qty:Math.max(1,parseInt(x.qty)||1),fmt:'#,##0.0##',units:U_KW}));
   band=4; (S.dryers||[]).forEach(x=>put('dryer','Dryer',x.name||'',N(x.va),'VA',{isNew:x.isNew?'Yes':'No',qty:Math.max(1,parseInt(x.qty)||1),fmt:VA,units:U_POWER}));
@@ -1291,15 +1311,17 @@ function parseInputsV2(rows,X,warn=[]){
   const hi=rows.findIndex(rw=>rw&&rw.some(c=>norm(c)==='section')&&rw.some(c=>norm(c)==='value')); if(hi<0) return null;
   const H=rows[hi].map(norm); const col=n=>H.findIndex(h=>h.startsWith(n));
   const C={id:H.indexOf('id'),sec:col('section'),item:col('item'),qty:col('qty'),val:col('value'),unit:col('unit'),motor:col('motor'),v240:col('240'),isnew:col('new'),sp:col('setpoint'),leg:col('leg')};
-  const b=blank(); const o={...b,job:{...b.job},hvac:{...b.hvac},cooking:[],dryers:[],appliances:[],evse:[],other:[],hvCool:[],hvComp:[],hvSupp:[],hvHeat:[],hvAir:[],hvSpace:[]};
+  const b=blank(); const o={...b,job:{...b.job},hvac:{interlock:false},cooking:[],dryers:[],appliances:[],evse:[],other:[],hvCool:[],hvComp:[],hvSupp:[],hvHeat:[],hvStore:[],hvAir:[],hvSpace:[]};
   const g=(rw,k)=>C[k]>=0?rw[C[k]]:'';
   const secOf=s=>{ s=norm(s); if(!s) return null; if(s.startsWith('job')) return 'job'; if(s.startsWith('dwell')) return 'dw'; if(s.startsWith('heat')||s.startsWith('hvac')) return 'hv'; if(s.startsWith('cook')||s.startsWith('rang')||s.startsWith('oven')) return 'cooking'; if(s.startsWith('dry')) return 'dryer'; if(s.startsWith('appl')) return 'appliance'; if(s.startsWith('ev')||s.startsWith('charg')) return 'ev'; if(s.startsWith('other')) return 'other'; return null; };
   const BYLABEL={job:Object.fromEntries(JOB_FIELDS.map(([k,l])=>[norm(l),'job.'+k])),
     dw:{newfloorarea:'dw.newSqft',existingservice:'dw.existSvc',newsmallappliance:'dw.newSa',appliancescountedfor:'dw.rated53',livingarea:'dw.sqft',smallappliancecircuits:'dw.sa',laundrycircuits:'dw.laundry',methodshown:'dw.method',cooktop:'dw.cookCombine'},
     hv:{cooling:'hv.cool',electricheattype:'hv.heatType',heatpumpcompressor:'hv.hpComp',supplementalheat:'hv.hpSupp',heatingnameplate:'hv.heat',spaceheatersarenew:'hv.heatNew',spaceheaterstotal:'hv.heat',numberofspaceheaters:'hv.units',airhandler:'hv.blower',compressorandsupplemental:'hv.interlock'}};
-  // Read the heat type first: a blank 240 V cell on an air handler row takes its default from it.
+  // Read the heat sources (or an old sheet's heat type) first: a blank 240 V cell on an air handler row takes its default from them.
+  const preSrc={};
   for(let i=hi+1;i<rows.length;i++){ const rw=rows[i]; if(!rw) continue;
     const idv=String(g(rw,'id')??'').trim(), it=norm(g(rw,'item'));
+    if(/^hv\.src\./.test(idv)) preSrc[idv.slice(7)]=yn(g(rw,'val'));
     if(idv==='hv.heatType'||(!FIX[idv]&&secOf(g(rw,'sec'))==='hv'&&it.startsWith('electricheattype'))){ const v=String(g(rw,'val')).toLowerCase(); o.hvac.heatType=/pump/.test(v)?'heatpump':/furnace|strip|central/.test(v)?'furnace':/space|baseboard|separate/.test(v)?'space':/storage|thermal/.test(v)?'storage':'none'; } }
   // Each warning is tied to the row or field it came from, so correcting that entry in the form clears it.
   const general=[]; o.importIssues={};
@@ -1310,6 +1332,7 @@ function parseInputsV2(rows,X,warn=[]){
     const val=g(rw,'val'), unit=g(rw,'unit'), where='Row '+(i+1)+(item?' ('+item+')':'');
     if(!id){ if(sec==='hv'&&(item||String(val??'').trim())) warn.push(where+': heating and cooling row not recognized, skipped. Copy an existing row of the same kind so its ID comes along'); return null; }
     if(FIX[id]){ const [grp,key,kind]=FIX[id]; const tgt=grp?o[grp]:o; let v;
+      if(kind==='src'){ o.hvac.heatSrc={...(o.hvac.heatSrc||{}),[key]:yn(val)}; return {field:'hvac.src'}; }
       if(kind==='text') v=String(val??'').trim();
       else if(kind==='date'){ v=val; if(typeof v==='number'&&X){ const d=X.SSF.parse_date_code(v); v=d?`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`:''; } else { const m=String(v??'').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); v=m?`${m[3].length===2?'20'+m[3]:m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`:String(v??'').trim(); } }
       else if(kind==='method') v=methodOf(val);
@@ -1328,7 +1351,7 @@ function parseInputsV2(rows,X,warn=[]){
     // Amps convert at the row's own voltage: the 240 V column if filled, else the same default the form uses.
     if(v2 && !/^(yes|no|y|n|true|false|1|0)$/i.test(v2)) warn.push(where+': invalid 240 V value; use Yes or No');
     if(lv && !['A','B','AUTO'].includes(lv)) warn.push(where+': invalid leg; use A, B or Auto');
-    const dflt=list==='evse'?true:list==='hvAir'?o.hvac.heatType!=='none':['appliances','other'].includes(list)?undefined:true;
+    const dflt=list==='evse'?true:list==='hvAir'?(Object.keys(preSrc).length?!!(preSrc.heatpump||preSrc.furnace||preSrc.storage):!!o.hvac.heatType&&o.hvac.heatType!=='none'):['appliances','other'].includes(list)?undefined:true;
     const v=convert(val,unit,kind,warn,where,LC.is240({name:item,v240},dflt)?240:120); if(v===''&&!item) return null;
     let r;
     if(list==='cooking') r={name:item,qty:q,kw:v,isNew};
@@ -1347,7 +1370,7 @@ function parseInputsV2(rows,X,warn=[]){
   return o;
 }
 function parseInputs(rows,X){
-  const b=blank(); const o={...b,job:{...b.job},hvac:{...b.hvac},cooking:[],dryers:[],appliances:[],evse:[],other:[],hvCool:[],hvComp:[],hvSupp:[],hvHeat:[],hvAir:[],hvSpace:[]};
+  const b=blank(); const o={...b,job:{...b.job},hvac:{interlock:false},cooking:[],dryers:[],appliances:[],evse:[],other:[],hvCool:[],hvComp:[],hvSupp:[],hvHeat:[],hvStore:[],hvAir:[],hvSpace:[]};
   const secByTitle={}; Object.entries(SEC).forEach(([k,v])=>secByTitle[norm(v)]=k);
   let sec=null, seen=0, hdr=false;
   const findLabel=(list,a)=>list.find(([,l])=>norm(l)===a)||list.find(([,l])=>a&&norm(l).startsWith(a.slice(0,14)));
@@ -1379,7 +1402,7 @@ function parseInputs(rows,X){
 function readBuf(f){ if(f.arrayBuffer) return f.arrayBuffer(); return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(fr.error); fr.readAsArrayBuffer(f); }); }
 function applyLoaded(o){
   const b=blank(); const arr=k=>Array.isArray(o[k])?o[k]:b[k];
-  S={...b,...o,method:MM[o.method]?o.method:'optional',job:{...b.job,...(o.job||{})},hvac:{...b.hvac,...(o.hvac||{})},
+  S={...b,...o,method:MM[o.method]?o.method:'optional',job:{...b.job,...(o.job||{})},hvac:{interlock:false,...(o.hvac||{})},
      cooking:arr('cooking'),dryers:arr('dryers'),appliances:arr('appliances'),evse:arr('evse'),other:arr('other'),
      ...Object.fromEntries(HVL.map(([k])=>[k,Array.isArray(o[k])?o[k]:[]]))};
   migrateHV(S);

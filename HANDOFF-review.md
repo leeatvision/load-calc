@@ -1,10 +1,10 @@
-# Handoff: independent review of the Dwelling Load Calc (rounds 2 to 6)
+# Handoff: independent review of the Dwelling Load Calc (rounds 2 to 7)
 
 **For:** another AI reviewer (GPT or similar) checking work done by Claude.
 **Date:** 2026-12-11
 **Repo:** `leeatvision/load-calc`. Everything is merged to `main` and deployed to GitHub Pages.
 **App file:** `index.html`, a single page holding both the calculation engine and the UI. `scripts/build.mjs` fills in brand placeholders and writes `_site/`.
-**Round 1:** your first review produced the findings listed in Section 3. Rounds 2 and 3 added the service neutral and the existing-dwelling method. **Round 4 (this update)** answers your round-3 findings; see the round-3 table at the end of Section 3. **Round 5** answers your review of `bf17fb3`; see the round-5 table at the end of Section 3. **Round 6** is GPT's own closeout of its consolidated audit of `6f89623` (GPT wrote the code; Claude applied it, reviewed it and fixed two problems); see the round-6 table at the end of Section 3, `CLOSEOUT-review.md`, and the regression suite `load-calc-audit.mjs` in the repo. Sections 4 to 9 and the appendix are updated to the current code. **Code edition: everything is calculated per NFPA 70-2026 (NEC 2026), Article 120.**
+**Round 1:** your first review produced the findings listed in Section 3. Rounds 2 and 3 added the service neutral and the existing-dwelling method. **Round 4 (this update)** answers your round-3 findings; see the round-3 table at the end of Section 3. **Round 5** answers your review of `bf17fb3`; see the round-5 table at the end of Section 3. **Round 6** is GPT's own closeout of its consolidated audit of `6f89623` (GPT wrote the code; Claude applied it, reviewed it and fixed two problems); see the round-6 table at the end of Section 3, `CLOSEOUT-review.md`, and the regression suite `load-calc-audit.mjs` in the repo. **Round 7** (Claude, at the user's request): several electric heat sources in one house instead of one heat type, and a phone layout fix; see the round-7 table at the end of Section 3. Sections 4 to 9 and the appendix are updated to the current code. **Code edition: everything is calculated per NFPA 70-2026 (NEC 2026), Article 120.**
 
 ---
 
@@ -123,6 +123,20 @@ GPT's audit found 11 failures out of 170 checks. GPT wrote the fixes (commit `e9
 | R6-9 | Older saves with Note 4 ticked. | **Claude.** After R6-6, those opened unticked and provisional. Saves and spreadsheets without `cookVerified` that had Note 4 ticked now count as confirmed. A new spreadsheet with the confirmation set to No stays unconfirmed. |
 | R6-10 | Phone tabs overflowed at 390 px. | **Fixed (GPT).** Tabs wrap; checked by screenshot. |
 
+### Round 7 (Claude, user request): several electric heat sources; phone list layout
+
+| # | Change | Detail |
+|---|---|---|
+| R7-1 | **Electric heat is now four tick boxes**, not one dropdown: Heat pump, Central electric furnace / strips, Electric thermal storage, Space heaters (baseboard, wall, bath). Any combination; none = gas heat. | Stored as `hvac.heatSrc = {heatpump, furnace, storage, space}`. Each ticked source shows its list: `hvComp` + `hvSupp`, `hvHeat` (furnace only now), **`hvStore` (new list for thermal storage)**, `hvSpace`. Equipment of an unticked source is kept in the job but not counted, and not written to Excel. |
+| R7-2 | **Space heaters are one list.** | The old "Separately controlled space heaters" type (one total VA + number of units + 240 V tick + leg + new tick) and the old "Other electric heat" list are merged into `hvSpace`, with Qty, VA, 240 V, New and Leg per row. The 4-or-more count is the sum of Qty. Several 120 V heaters are now placed on the legs one by one, so GPT's R6-7 provisional reason ("multiple 120 V space heaters entered as one total") is gone. |
+| R7-3 | **Standard:** all ticked heat sources run together in heating; heating vs cooling stays noncoincident (120.60). | Interlocked heat pump (one unit): two heating modes, compressor + other sources and strips + other sources. Labels list the sources, e.g. "Heat pump compressor + supplemental heat + electric furnace / strips + space heaters". |
+| R7-4 | **Optional 120.82(C):** each ticked source at its own percentage, **added together** into one heating option, compared with cooling at 100%. | Heat pump compressor 100% + strips 65% (interlocked: larger of the two, J1); central furnace 65%; thermal storage 100%; space heaters 65%, or 40% for 4+ units. Air handler at 100% added to each option (J3). **J17** below. |
+| R7-5 | **Existing 120.83:** new furnace and heat-pump strips at 80% (central resistance heat); new storage and space heaters at 50%. | Unchanged rule; the 50% line is now labeled "New heating or cooling other than central resistance heat (\<mode\>)". |
+| R7-6 | **Old jobs, PDFs and spreadsheets convert automatically** (`LC.normHeat`, used by the engine and the load path). | heatType → the matching tick; storage rows move from `hvHeat` to `hvStore`; space-heater total T with N units → one row, Qty N × T/N VA, with its 240 V, leg and New; an old "Other electric heat" list ticks Space heaters. GPT's audit inputs (which use `heatType`) go through the same conversion. Old spreadsheets keep the old 240 V default for a blank air-handler voltage. |
+| R7-7 | **Air handler 240 V default:** 240 V when a heat pump, furnace or storage is ticked; 120 V otherwise (gas furnace blower, or space heaters only). | Before, "space heaters" as the heat type also defaulted it to 240 V. |
+| R7-8 | **Excel:** `hv.heatType`, `hv.heat`, `hv.units`, `hv.heatNew`, `hv.spaceV240`, `hv.spaceLeg` rows are replaced by four Yes/No rows `hv.src.heatpump`, `hv.src.furnace`, `hv.src.storage`, `hv.src.space`, and a new list ID `hvstore`. | The old rows are still read. |
+| R7-9 | **Phone list layout.** | On phones the × sat in a 36 px column but was 40 px wide, so every row ran 4 px past the card and the × was clipped. Lists with many columns (EV charger on the Existing tab) squeezed the nameplate box to nothing. Now: the × sits on the name line; value columns share the second line equally; header labels are bottom-aligned, start where the input text starts, and tick-box labels are centred on one line; number spinners are hidden in lists; gaps tighten under 380 px. Measured at 320, 360, 375, 390 and 430 px: no overflow, every label within 6 px of its box's centre. |
+
 ---
 
 ## 4. How each method is calculated now
@@ -135,7 +149,7 @@ GPT's audit found 11 failures out of 170 checks. GPT wrote the fixes (commit `e9
 4. **Cooking (Table 120.55):** units of 1¾ kW or less at nameplate. Over 1¾ kW to under 3½ kW uses Column A, 3½ to 8¾ kW uses Column B (Note 3), and over 8¾ kW uses Column C with Notes 1 and 2. Note 4 applies only when the user confirms one cooktop and one or two wall ovens on one branch circuit in the same room (R6-6); outside 2–3 units the result is provisional.
 5. **Heating versus cooling (120.51, 120.60), by operating mode:**
    - Heating modes: furnace / strips; thermal storage; space heaters; heat pump compressor + supplemental. When the heat pump is **interlocked**, compressor-only and supplemental-only are two separate modes, unless more than one compressor or strip unit is entered: then both count and the result is provisional (R6-4).
-   - **Other electric heat** (`hvSpace`) is added to every heating mode, or forms its own mode when there's no other electric heat.
+   - **Several sources (round 7):** every ticked source (heat pump, furnace / strips, thermal storage, space heaters) runs together in each heating mode.
    - Cooling mode: the cooling rows.
    - The **air handler / furnace is added to every mode**, and is its own mode when nothing else exists (gas furnace blower).
    - **Which mode governs (round 5):** each mode is run through the whole result: its VA, 25% of the largest motor, and the per-leg loading (step 9). The mode with the highest heavier-leg current governs; ties go to the higher (mode VA + 25% motor) score, then to the earlier mode.
@@ -149,12 +163,11 @@ GPT's audit found 11 failures out of 170 checks. GPT wrote the fixes (commit `e9
 1. **General load (120.82(B)):** 2 VA/ft², plus 1,500 VA per small-appliance and laundry circuit (laundry minimum 1), plus the nameplate of cooking, dryers (no 5,000 VA minimum), appliances, motors and other loads. **First 8 kVA at 100%, remainder at 40%.**
 2. **Heating and cooling (120.82(C)), the largest of:**
    - Cooling at 100%.
-   - Heat pump with no supplemental heat at 100%.
-   - Heat pump compressor at 100% + supplemental at 65%. When interlocked: the larger of the compressor or 65% of supplemental (J1).
-   - Other electric heat (`hvSpace`) is added to every heating option at 65% (fewer than four units) or 40% (four or more), or is its own option.
-   - Central electric heat at 65%.
-   - Space heaters at 65% (fewer than four) or 40% (four or more).
-   - Thermal storage at 100%.
+   - **Heating (round 7): one option, the sum of every ticked source at its own percentage** (J17):
+     - heat pump with no supplemental heat at 100%; with supplemental, compressor 100% + supplemental 65%; interlocked, the larger of compressor or 65% of supplemental (J1);
+     - central electric furnace / strips at 65%;
+     - thermal storage at 100%;
+     - space heaters at 65% (fewer than four units) or 40% (four or more).
    - "Air handler / furnace only" when there's no electric heat or cooling.
    - The air handler / furnace is added at 100% to every option (J3).
 3. **EV chargers (120.82(D)):** at 100%, the larger of nameplate or 7,200 VA, or the setpoint (J2).
@@ -311,6 +324,14 @@ All tests ran in headless Chromium against the built page. The CDN libraries wer
 | Spreadsheet warnings: bad value, bad living area, unknown unit, skipped HVAC row | Provisional until that entry is corrected; editing another row doesn't clear it; clean import final | ✓ |
 | Note 4: old save / old spreadsheet ticked; new spreadsheet confirmation No; cooking edited after confirming | Kept; unconfirmed and provisional; un-ticked and provisional | ✓ |
 | Phone 390 px | Tabs wrap, page width 390 | ✓ |
+| **Round 7** GPT suite, Annex D, tsaielectro, PowerEstimator, example house, round 4–6 cases, Excel and PDF round trips | Unchanged (one wording change: "+ space heaters" for "+ other electric heat") | ✓ |
+| Mixed: heat pump 5,760 + strips 10,000 + furnace 5,000 + 2 × 1,500 baseboard + 1,200 air handler | Standard heating 24,960; Optional 5,760 + 6,500 + 3,250 + 1,950 + 1,200 = 18,660 | ✓ |
+| Interlocked heat pump 9,000 / 10,000 + storage 8,000 + air handler 1,200 | Standard: compressor mode governs (18,200 + 2,250 motor > 19,200); Optional max(9,000, 6,500) + 8,000 + 1,200 = 18,200 | ✓ |
+| Existing: new furnace 10,000 + new storage 8,000, 2,000 ft² | 8,000 + 40% × 500 + 50% × 8,000 + 80% × 10,000 = 20,200 | ✓ |
+| Old saves: space type 6,000 VA × 4 units (120 V, new); storage in `hvHeat`; gas + "other electric heat" | 4 × 1,500 row, 40% in Optional; moved to `hvStore`, 100%; Space heaters ticked | ✓ |
+| Mixed house (all four ticked, 120 V heaters on leg B) → real Excel and PDF → re-import | Identical results in all three methods; ticks, rows, legs kept | ✓ |
+| Old spreadsheet with "Separately controlled space heaters", total and unit count | Converted; Space heaters ticked; fan 5 A at 240 V = 1,200 VA as before | ✓ |
+| Phone lists at 320 / 360 / 375 / 390 / 430 px, Standard and Existing, all heat sources ticked | No overflow; labels aligned | ✓ |
 
 **Not tested:** opening the .xlsx in Microsoft Excel itself (it was read back with SheetJS and openpyxl), and the old pre-Inputs-sheet legacy Excel layout as a real file (only its parser path was fixed, by code reading and the migration test).
 
@@ -329,7 +350,8 @@ All tests ran in headless Chromium against the built page. The CDN libraries wer
 - **J9.** 120.83: the first 8 kVA is filled with existing load first, which gives the largest result.
 - **J10.** The neutral (Section 5) is always from Standard-method demand.
 - **J11.** 120.53 ¼ hp threshold: 696 VA for motor rows (Table 430.248, 5.8 A at 120 V); 500 VA for other rows, VA standing in for W.
-- **J12.** Other electric heat in the Optional method takes the space-heater percentages (65% / 40%) inside every heating option.
+- **J12.** Space heaters in the Optional method take 65% / 40% by their total Qty, inside the combined heating option.
+- **J17.** Optional 120.82(C) lists its heating percentages as alternatives for one system and doesn't say how to combine mixed systems. With several ticked sources the calculator adds each at its own percentage (heat pump, 65% furnace, 100% storage, 65%/40% space heaters). That is the conservative reading; the alternative (largest single source only) would be lower. Please rule on it.
 - **J13.** Heavier-leg sizing is added to the total in the Standard method only, as in Annex D Example D1(b). Existing sizes the service on the heavier leg without changing the total (R6-2). Optional keeps total ÷ 240 and marks the result provisional when its leg estimate needs a larger service (R6-3).
 - **J15.** 120.53 is applied only after the user confirms the nameplates (R5-5), and the VA filter stays as a backstop.
 - **J16.** Automatic leg placement is an estimate. For an existing service, set the actual legs (R5-6).
@@ -363,7 +385,7 @@ Sources: thepowerestimator.com (methodology page and "one house run both ways"),
 
 ---
 
-## 10. Appendix: calculation engine source (from `index.html`, round 6)
+## 10. Appendix: calculation engine source (from `index.html`, round 7)
 
 ```js
 // ---- Load calculation engine: NEC 2026 Article 120, one-family dwelling, 120/240 V single-phase ----
@@ -440,21 +462,35 @@ const LC = (() => {
   // "240 V", else no, so an unknown load counts on the neutral.
   const is240 = (r, dflt) => r.v240 != null && r.v240 !== '' ? !!r.v240 && r.v240 !== 'false' : dflt != null ? dflt : /240\s*V\b/i.test(r.name || '');
 
-  const ambiguousInterlock = s => s.hvac?.heatType === 'heatpump' && s.hvac.interlock &&
-    ['hvComp', 'hvSupp'].some(key => (s[key] || []).reduce((count, row) =>
-      count + (num(row.va) ? qtyOf(row) : 0), 0) > 1);
+  // Electric heat sources are ticked separately in hvac.heatSrc (heat pump, central furnace / strips, thermal
+  // storage, space heaters), so one house can have several. Older saves held a single hvac.heatType, kept thermal
+  // storage in the furnace list, and entered space heaters as one total VA with a unit count; convert those.
+  const HEAT_SRC = ['heatpump', 'furnace', 'storage', 'space'];
+  function normHeat(s) {
+    if (!s || (s.hvac && s.hvac.heatSrc)) return s;
+    const h = { ...(s.hvac || {}) }, t = h.heatType || 'none', o = { ...s, hvac: h };
+    if (t === 'storage') { o.hvStore = [...(Array.isArray(s.hvStore) ? s.hvStore : []), ...(Array.isArray(s.hvHeat) ? s.hvHeat : num(h.heat) ? [{ name: 'Thermal storage', qty: h.heatQty || 1, va: h.heat }] : [])]; o.hvHeat = []; }
+    if (t === 'space') { const u = Math.max(1, parseInt(h.units) || 1), tv = num(h.heat);
+      o.hvSpace = tv ? [{ name: 'Space heaters', qty: u, va: tv / u, v240: h.spaceV240, leg: h.spaceLeg || undefined, isNew: !!h.heatNew }] : []; }
+    h.heatSrc = { heatpump: t === 'heatpump', furnace: t === 'furnace', storage: t === 'storage',
+      space: t === 'space' || (Array.isArray(o.hvSpace) && o.hvSpace.some(r => num(r.va))) };
+    return o;
+  }
 
-  function hvacParts(s) {
-    const h = s.hvac || {}, over = s._over || [];
+  const ambiguousInterlock = s0 => { const s = normHeat(s0); return !!(s.hvac?.heatSrc?.heatpump && s.hvac.interlock &&
+    ['hvComp', 'hvSupp'].some(key => (s[key] || []).reduce((count, row) =>
+      count + (num(row.va) ? qtyOf(row) : 0), 0) > 1)); };
+
+  function hvacParts(s0) {
+    const s = normHeat(s0), h = s.hvac || {}, src = h.heatSrc || {}, over = s._over || [];
     // Each HVAC category is a list of rows {name, qty, va each}; older saves held one VA field plus <field>Qty.
     const rowsOf = (key, f) => (Array.isArray(s[key]) ? s[key] : [{ va: h[f], qty: h[f + 'Qty'] }])
       .map(r => ({ q: qtyOf(r, over), va: num(r.va), isNew: !!r.isNew, v240: r.v240, leg: r.leg })).filter(r => r.va);
-    const space = h.heatType === 'space';
-    const L = { cool: rowsOf('hvCool', 'cool'), comp: rowsOf('hvComp', 'hpComp'), supp: rowsOf('hvSupp', 'hpSupp'), blower: rowsOf('hvAir', 'blower'),
-      heat: space ? (num(h.heat) ? [{ q: 1, va: num(h.heat), isNew: !!h.heatNew, v240: h.spaceV240, leg: h.spaceLeg }] : []) : rowsOf('hvHeat', 'heat'),
-      // Other electric heat that can run with the main system (baseboard, wall or bath heaters). Not used when
-      // the main heat is already separately controlled space heaters.
-      xheat: space || !Array.isArray(s.hvSpace) ? [] : rowsOf('hvSpace', '') };
+    // Only the ticked heat sources count. heat = central furnace / strips, stor = thermal storage, xheat = space
+    // heaters (baseboard, wall, bath or other separately controlled heaters).
+    const on = (k, key, f) => src[k] ? rowsOf(key, f) : [];
+    const L = { cool: rowsOf('hvCool', 'cool'), comp: on('heatpump', 'hvComp', 'hpComp'), supp: on('heatpump', 'hvSupp', 'hpSupp'), blower: rowsOf('hvAir', 'blower'),
+      heat: on('furnace', 'hvHeat', 'heat'), stor: on('storage', 'hvStore', ''), xheat: on('space', 'hvSpace', '') };
     // tot(k) sums a category; tot(k, true/false) sums only its new / existing rows (120.83).
     const tot = (k, nw) => L[k].reduce((t, r) => t + (nw == null || r.isNew === nw ? r.q * r.va : 0), 0);
     const big = k => L[k].reduce((m, r) => Math.max(m, r.va), 0);
@@ -462,27 +498,28 @@ const LC = (() => {
     const d = k => { const rs = L[k]; if (!rs.length) return '0'; if (rs.length === 1 && rs[0].q === 1) return fmt(rs[0].va);
       return rs.map(r => r.q > 1 ? `${r.q} × ${fmt(r.va)}` : fmt(r.va)).join(' + ') + ` = ${fmt(tot(k))}`; };
     // Air handler wiring: a gas furnace blower (no electric heat) defaults to 120 V; an electric air handler to 240 V.
-    const airDflt = h.heatType !== 'none';
+    const airDflt = !!(src.heatpump || src.furnace || src.storage);
     const air120 = L.blower.filter(r => !is240(r, airDflt)).reduce((t, r) => t + r.q * r.va, 0);
     const motorsFor = (key, label, default240) => L[key].map(row => ({
       n: label, va: row.va, v120: !is240(row, default240)
     }));
-    // 120 V rows of a mode, one item per unit, for the leg and neutral calculations. Cooling and other electric
-    // heat default to 240 V; the air handler defaults by heat type (a gas furnace blower is 120 V).
-    const rows120 = keys => keys.flatMap(k => (['cool', 'xheat', 'blower'].includes(k) || (k === 'heat' && space)) ? L[k].filter(r => !is240(r, k === 'blower' ? airDflt : true))
-      .flatMap(r => Array.from({ length: r.q }, () => ({ n: NAME[k], va: r.va, motor: k !== 'xheat' && k !== 'heat', leg: r.leg, isNew: r.isNew }))) : []);
+    // 120 V rows of a mode, one item per unit, for the leg and neutral calculations. Cooling and space heaters
+    // default to 240 V; the air handler defaults by heat source (a gas furnace blower is 120 V).
+    const rows120 = keys => keys.flatMap(k => ['cool', 'xheat', 'blower'].includes(k) ? L[k].filter(r => !is240(r, k === 'blower' ? airDflt : true))
+      .flatMap(r => Array.from({ length: r.q }, () => ({ n: NAME[k], va: r.va, motor: k !== 'xheat', leg: r.leg, isNew: r.isNew }))) : []);
     const xUnits = L.xheat.reduce((t, r) => t + r.q, 0);
-    // Operating modes. Each lists the categories that run together. Interlocked heat pump: compressor and strips
-    // are separate modes. The air handler runs in every mode; other electric heat joins every heating mode.
-    const NAME = { heat: { furnace: 'Electric furnace / strips', storage: 'Thermal storage', space: 'Space heaters' }[h.heatType] || 'Electric heat', comp: 'Heat pump compressor', supp: 'Supplemental heat', xheat: 'Other electric heat', cool: 'A/C or heat pump cooling', blower: 'Air handler / furnace' };
+    // Operating modes. Each lists the categories that run together. All ticked heat sources run together in
+    // heating; an interlocked heat pump gives two heating modes (compressor only, strips only), each with the other
+    // heat sources. The air handler runs in every mode.
+    const NAME = { heat: 'Electric furnace / strips', stor: 'Thermal storage', comp: 'Heat pump compressor', supp: 'Supplemental heat', xheat: 'Space heaters', cool: 'A/C or heat pump cooling', blower: 'Air handler / furnace' };
     const tot0 = k => tot(k);
-    const heatModes = [];
-    if (['furnace', 'storage', 'space'].includes(h.heatType) && tot0('heat')) heatModes.push({ keys: ['heat'], label: NAME.heat });
-    if (h.heatType === 'heatpump') {
-      if (h.interlock && !ambiguousInterlock(s) && tot0('supp') && tot0('comp')) { heatModes.push({ keys: ['comp'], label: 'Heat pump compressor (strips locked out)' }); heatModes.push({ keys: ['supp'], label: 'Supplemental heat (compressor locked out)' }); }
-      else { const k = ['comp', 'supp'].filter(x => tot0(x)); if (k.length) heatModes.push({ keys: k, label: k.length > 1 ? 'Heat pump compressor + supplemental heat' : NAME[k[0]] }); }
-    }
-    if (tot0('xheat')) { if (heatModes.length) heatModes.forEach(m => { m.keys.push('xheat'); m.label += ' + other electric heat'; }); else heatModes.push({ keys: ['xheat'], label: 'Other electric heat' }); }
+    const join = ks => ks.map((k, i) => i ? NAME[k].toLowerCase() : NAME[k]).join(' + ');
+    const heatModes = [], hp = ['comp', 'supp'].filter(k => tot0(k)), base = ['heat', 'stor', 'xheat'].filter(k => tot0(k));
+    const plus = base.length ? ' + ' + join(base).toLowerCase() : '';
+    if (hp.length === 2 && h.interlock && !ambiguousInterlock(s)) {
+      heatModes.push({ keys: ['comp', ...base], label: 'Heat pump compressor (strips locked out)' + plus });
+      heatModes.push({ keys: ['supp', ...base], label: 'Supplemental heat (compressor locked out)' + plus });
+    } else if (hp.length || base.length) heatModes.push({ keys: [...hp, ...base], label: join([...hp, ...base]) });
     heatModes.forEach(m => m.kind = 'heat');
     const modes = [...heatModes, ...(tot0('cool') ? [{ kind: 'cool', keys: ['cool'], label: 'Cooling' }] : [])];
     if (!modes.length && tot0('blower')) modes.push({ kind: 'air', keys: [], label: 'Air handler / furnace only' });
@@ -491,9 +528,9 @@ const LC = (() => {
       m.desc = m.keys.map(k => `${NAME[k]} ${d(k)}`).join(' + ') + ' VA';
       m.motors = [...(m.keys.includes('comp') ? [{ n: 'Heat pump compressor', va: big('comp') }] : []), ...(m.keys.includes('cool') ? motorsFor('cool', 'A/C compressor', true) : []),
         ...(m.keys.includes('blower') ? motorsFor('blower', 'Air handler / furnace blower', airDflt) : [])]; });
-    return { blower: tot('blower'), cool: tot('cool'), type: h.heatType, heat: tot('heat'), comp: tot('comp'), supp: tot('supp'), xheat: tot('xheat'), xUnits,
+    return { blower: tot('blower'), cool: tot('cool'), src, heat: tot('heat'), stor: tot('stor'), comp: tot('comp'), supp: tot('supp'), xheat: tot('xheat'), xUnits,
       blowerEach: big('blower'), coolEach: big('cool'), compEach: big('comp'), d, tot, modes, air120, rows120,
-      interlock: !!h.interlock && !ambiguousInterlock(s), units: Math.max(1, parseInt(h.units) || 1) };
+      interlock: !!h.interlock && !ambiguousInterlock(s) };
   }
 
   // A row with Qty > 1 is counted as that many separate units, so count-based rules
@@ -506,7 +543,7 @@ const LC = (() => {
   }
   // EV setpoints count only when the user confirms a listed load-management system enforces them (120.7);
   // otherwise they are dropped here and a warning says so.
-  const prep = s => { const over = [], ev = s.evEms ? s.evse : (s.evse || []).map(e => ({ ...e, setpoint: '' }));
+  const prep = s0 => { const s = normHeat(s0), over = [], ev = s.evEms ? s.evse : (s.evse || []).map(e => ({ ...e, setpoint: '' }));
     return { ...s, _inputProblems: inputProblems(s), _missingEvRating: (s.evse || []).some(e => num(e.setpoint) && !num(e.va) && !s.evEms), _over: over, cooking: expandQty(s.cooking, over), dryers: expandQty(s.dryers, over), appliances: expandQty(s.appliances, over), evse: expandQty(ev, over), other: expandQty(s.other, over) }; };
   // Warnings every method shares: quantities over the limit, the laundry minimum, EV setpoints above nameplate.
   function commonWarn(s, warn) {
@@ -650,21 +687,18 @@ const LC = (() => {
     const h = hvacParts(s);
     const opts = [];
     if (h.cool) opts.push({ d: `A/C or heat pump cooling at 100%: ${h.d('cool')} VA`, va: h.cool, label: 'Cooling at 100%', conn: h.cool, cooling: true });
-    if (h.type === 'heatpump') {
-      if (!h.supp) opts.push({ d: `Heat pump, no supplemental heat, at 100%: ${h.d('comp')} VA`, va: h.comp, label: 'Heat pump, no supplemental heat, at 100%', conn: h.comp });
-      else if (h.interlock) opts.push({ d: `Heat pump interlocked: larger of compressor ${h.d('comp')} or 65% of supplemental ${h.d('supp')} VA`, va: Math.max(h.comp, 0.65 * h.supp), label: 'Heat pump interlocked: larger of compressor or 65% of supplemental', conn: h.comp + h.supp });
-      else opts.push({ d: `Heat pump compressor ${h.d('comp')} at 100% + 65% of supplemental ${h.d('supp')} VA`, va: h.comp + 0.65 * h.supp, label: 'Heat pump compressor at 100% plus 65% of supplemental', conn: h.comp + h.supp });
+    // Heating: every ticked source at its own 120.82(C) percentage, added together, as one option against cooling.
+    const hparts = [];
+    if (h.comp || h.supp) {
+      if (!h.supp) hparts.push({ d: `Heat pump, no supplemental heat, at 100%: ${h.d('comp')} VA`, va: h.comp, label: 'Heat pump, no supplemental heat, at 100%', conn: h.comp });
+      else if (h.interlock) hparts.push({ d: `Heat pump interlocked: larger of compressor ${h.d('comp')} or 65% of supplemental ${h.d('supp')} VA`, va: Math.max(h.comp, 0.65 * h.supp), label: 'Heat pump interlocked: larger of compressor or 65% of supplemental', conn: h.comp + h.supp });
+      else hparts.push({ d: `Heat pump compressor ${h.d('comp')} at 100% + 65% of supplemental ${h.d('supp')} VA`, va: h.comp + 0.65 * h.supp, label: 'Heat pump compressor at 100% plus 65% of supplemental', conn: h.comp + h.supp });
     }
-    if (h.type === 'furnace' && h.heat) opts.push({ d: `Central electric heat at 65%: ${h.d('heat')} VA`, va: 0.65 * h.heat, label: 'Central electric heat at 65%', conn: h.heat });
-    if (h.type === 'space' && h.heat) opts.push(h.units >= 4 ? { d: `${h.units} separately controlled heaters at 40%: ${fmt(h.heat)} VA`, va: 0.4 * h.heat, label: 'Four or more separately controlled heaters at 40%', conn: h.heat }
-      : { d: `${h.units} separately controlled heater(s) at 65%: ${fmt(h.heat)} VA`, va: 0.65 * h.heat, label: 'Fewer than four separately controlled heaters at 65%', conn: h.heat });
-    if (h.type === 'storage' && h.heat) opts.push({ d: `Thermal storage at 100%: ${h.d('heat')} VA`, va: h.heat, label: 'Thermal storage at 100%', conn: h.heat });
-    // Other electric heat that runs with the main system: added to every heating option as separately
-    // controlled units (65%, or 40% for four or more units).
-    if (h.xheat) { const xf = h.xUnits >= 4 ? 0.4 : 0.65, xt = `${h.xUnits} other separately controlled heater(s) at ${xf * 100}%: ${h.d('xheat')} VA`;
-      const heatOpts = opts.filter(o => !o.cooling);
-      if (heatOpts.length) heatOpts.forEach(o => { o.d += ' + ' + xt; o.label += ' + other electric heat at ' + xf * 100 + '%'; o.va += xf * h.xheat; o.conn += h.xheat; });
-      else opts.push({ d: xt, va: xf * h.xheat, label: 'Other electric heat at ' + xf * 100 + '%', conn: h.xheat }); }
+    if (h.heat) hparts.push({ d: `Central electric heat at 65%: ${h.d('heat')} VA`, va: 0.65 * h.heat, label: 'Central electric heat at 65%', conn: h.heat });
+    if (h.stor) hparts.push({ d: `Thermal storage at 100%: ${h.d('stor')} VA`, va: h.stor, label: 'Thermal storage at 100%', conn: h.stor });
+    if (h.xheat) hparts.push(h.xUnits >= 4 ? { d: `${h.xUnits} separately controlled heaters at 40%: ${h.d('xheat')} VA`, va: 0.4 * h.xheat, label: 'Four or more separately controlled heaters at 40%', conn: h.xheat }
+      : { d: `${h.xUnits} separately controlled heater(s) at 65%: ${h.d('xheat')} VA`, va: 0.65 * h.xheat, label: 'Fewer than four separately controlled heaters at 65%', conn: h.xheat });
+    if (hparts.length) opts.push(hparts.reduce((o, p) => ({ d: o.d + ' + ' + p.d, va: o.va + p.va, label: o.label + ' + ' + p.label, conn: o.conn + p.conn })));
     if (!opts.length && h.blower) opts.push({ d: 'No electric heat or cooling; air handler / furnace at 100%', va: 0, label: 'Air handler / furnace only', conn: 0 });
     opts.forEach(o => { o.va += h.blower; o.conn += h.blower; });
     opts.sort((a, b) => b.va - a.va);
@@ -683,8 +717,7 @@ const LC = (() => {
     const rate = key => {
       if(key==='supp') return 0.65;
       if(key==='xheat') return h.xUnits>=4 ? 0.4 : 0.65;
-      if(key==='heat'&&h.type==='space') return h.units>=4 ? 0.4 : 0.65;
-      if(key==='heat'&&h.type==='furnace') return 0.65;
+      if(key==='heat') return 0.65;
       return 1;
     };
     const modeVA = (h.modes.length ? h.modes : [{ keys: [] }]).map(mode => {
@@ -732,7 +765,7 @@ const LC = (() => {
     // Heating and cooling: every operating mode (interlocked compressor and strips separately) is run through the
     // whole Table 120.83 calculation with the rest of the load; the mode with the largest result governs.
     const h = hvacParts(s), T = h.tot, sum = a => a.reduce((t, x) => t + x.va, 0);
-    const is80 = k => k === 'supp' || (k === 'heat' && h.type === 'furnace'); // new central electric resistance heat
+    const is80 = k => k === 'supp' || k === 'heat'; // new central electric resistance heat (heat pump strips, furnace)
     const demand = (e, n5, n8) => { let room = 8000; const e100 = Math.min(e, room); room -= e100; const n5in = Math.min(n5, room); room -= n5in; const n8in = Math.min(n8, room);
       return [e100 + (e - e100) * 0.4, n5in + (n5 - n5in) * 0.5, n8in + (n8 - n8in) * 0.8]; };
     const eB = sum(E), n5B = sum(N50), n8B = sum(N80);
@@ -761,7 +794,7 @@ const LC = (() => {
     });
     const gov = h.modes.reduce((b, m) => !b || m.total > b.total ? m : b, null);
     const hname = gov ? gov.label : '';
-    if (gov) { add(E, `Existing ${gov.label.toLowerCase()}`, gov.e, '120.83'); add(N50, `New ${gov.label.toLowerCase()} (other than central resistance heat)`, gov.n5, '120.83'); add(N80, 'New central electric resistance heat', gov.n8, '120.83'); }
+    if (gov) { add(E, `Existing ${gov.label.toLowerCase()}`, gov.e, '120.83'); add(N50, `New heating or cooling other than central resistance heat (${gov.label.toLowerCase()})`, gov.n5, '120.83'); add(N80, 'New central electric resistance heat', gov.n8, '120.83'); }
     const e = sum(E), n5 = sum(N50), n8 = sum(N80);
     [[E, 'Existing load'], [N50, 'New load at 50%'], [N80, 'New load at 80%']].forEach(([arr, head]) => arr.forEach(x => lines.push({ ref: x.ref, label: x.label, detail: head, va: x.va, sub: true, x: { conn: x.va, basis: head } })));
     let room = 8000; const e100 = Math.min(e, room); room -= e100; const n5in = Math.min(n5, room); room -= n5in; const n8in = Math.min(n8, room);
@@ -770,7 +803,7 @@ const LC = (() => {
     if (n5 > n5in) lines.push({ ref: 'Table 120.83', label: 'Other new load at 50%', detail: `${fmt(n5 - n5in)} VA × 50%`, va: (n5 - n5in) * 0.5, x: { conn: n5 - n5in, pct: 50, basis: 'New load other than EVSE and central resistance heat' } });
     if (n8 > n8in) lines.push({ ref: 'Table 120.83', label: 'New EV chargers and central electric resistance heat at 80%', detail: `${fmt(n8 - n8in)} VA × 80%`, va: (n8 - n8in) * 0.8, x: { conn: n8 - n8in, pct: 80, basis: 'New EVSE and new central electric resistance space heating' } });
     const hasNew = nsq || nsa || s.hvac?.heatNew ||
-      ['cooking', 'dryers', 'appliances', 'other', 'evse', 'hvCool', 'hvComp', 'hvSupp', 'hvHeat', 'hvAir', 'hvSpace']
+      ['cooking', 'dryers', 'appliances', 'other', 'evse', 'hvCool', 'hvComp', 'hvSupp', 'hvHeat', 'hvStore', 'hvAir', 'hvSpace']
         .some(key => (s[key] || []).some(row => row.isNew && (num(row.va) || num(row.kw) || num(row.setpoint))));
     if (!hasNew) warn.push('No loads are marked New. Tick New on each load being added so Table 120.83 applies the right percentage.');
     warn.push('Table 120.83 percentages (100% of the first 8 kVA, 40% existing, 80% new EVSE and central resistance heat, 50% other new load) are from summaries of NFPA 70-2026. Check them against the adopted code book.');
@@ -800,7 +833,7 @@ const LC = (() => {
   // A result is provisional when an input is missing or outside what the calculator handles; the UI and the
   // exports mark it so it is not taken as final.
   function inputProblems(s) {
-    const LIST_KEYS = ['cooking', 'dryers', 'appliances', 'other', 'evse', 'hvCool', 'hvComp', 'hvSupp', 'hvHeat', 'hvAir', 'hvSpace'];
+    const LIST_KEYS = ['cooking', 'dryers', 'appliances', 'other', 'evse', 'hvCool', 'hvComp', 'hvSupp', 'hvHeat', 'hvStore', 'hvAir', 'hvSpace'];
     // Spreadsheet warnings stay until the entry they came from is corrected in the form (the UI then removes them).
     const reasons = [...(s.importProblems || []), ...Object.values(s.importIssues || {}),
       ...LIST_KEYS.flatMap(k => (s[k] || []).filter(r => r && r.importIssue).map(r => r.importIssue)), ...(s._inputProblems || [])];
@@ -819,7 +852,6 @@ const LC = (() => {
       }
     }
     if (s._missingEvRating) reasons.push('An EV charger needs a nameplate rating or a confirmed listed-system limit');
-    if (s.hvac?.heatType === 'space' && s.hvac.spaceV240 === false && num(s.hvac.units) > 1) reasons.push('Confirm leg loading for multiple 120 V space heaters. The estimate treats their total as one load');
     if (ambiguousInterlock(s)) reasons.push('Multi-unit heat-pump interlocks need a system-by-system review. The estimate includes all compressor and supplemental heat loads');
     return [...new Set(reasons)];
   }
@@ -835,7 +867,7 @@ const LC = (() => {
     const a = num(sqft) * 3 / 120; return { va: num(sqft) * 3, c15: Math.ceil(a / 15), c20: Math.ceil(a / 20) };
   }
 
-  return { standard, optional, existing, circuits, cooking, amps, fmt, is240 };
+  return { standard, optional, existing, circuits, cooking, amps, fmt, is240, normHeat, HEAT_SRC };
 })();
 ```
 
@@ -845,8 +877,12 @@ const LC = (() => {
 // HVAC lists. Older saves held hvac.cool, hpComp, hpSupp, heat (furnace or storage) and blower as single
 // VA fields with an optional <field>Qty; move each into a one-row list.
 const HVL=[['hvCool','cool','Cooling (A/C or heat pump)','A/C condenser','Add cooling unit'],['hvComp','hpComp','Heat pump compressor','Heat pump','Add heat pump'],
-  ['hvSupp','hpSupp','Supplemental heat','Heat strips','Add supplemental heat'],['hvHeat','heat','Electric heat','Electric furnace','Add heater'],['hvAir','blower','Air handler / furnace','Air handler','Add air handler / furnace'],
-  ['hvSpace','','Other electric heat that can run at the same time (baseboard, wall or bath heaters)','Baseboard heater','Add heater']];
+  ['hvSupp','hpSupp','Supplemental heat','Heat strips','Add supplemental heat'],['hvHeat','heat','Central electric furnace / strips','Electric furnace','Add furnace'],
+  ['hvStore','','Electric thermal storage','Thermal storage','Add storage heater'],
+  ['hvSpace','','Space heaters (baseboard, wall, bath or other separately controlled heaters)','Baseboard heater','Add heater'],['hvAir','blower','Air handler / furnace','Air handler','Add air handler / furnace']];
+// Electric heat sources, each ticked on its own (hvac.heatSrc). A house can have several.
+const HEATSRC=[['heatpump','Heat pump'],['furnace','Central electric furnace / strips'],['storage','Electric thermal storage'],['space','Space heaters (baseboard, wall, bath)']];
+const airDefault=(h=S.hvac)=>{const x=h.heatSrc||{}; return !!(x.heatpump||x.furnace||x.storage);};
 function migrateHV(o){
   const h=o.hvac=o.hvac||{};
   HVL.forEach(([key,f,,name])=>{
@@ -860,6 +896,12 @@ function migrateHV(o){
     if(f!=='heat'||h.heatType!=='space') delete h[f];
     delete h[f+'Qty'];
   });
+  // One heat type → heat-source tick boxes; space heaters total → a space-heater row; storage → its own list.
+  Object.assign(o,LC.normHeat(o));
+  ['heat','units','spaceV240','spaceLeg','heatNew'].forEach(k=>{ const iss=o.importIssues&&o.importIssues['hvac.'+k]; if(iss){ delete o.importIssues['hvac.'+k]; (o.importProblems=o.importProblems||[]).push(iss); } });
+  ['heatType','heat','units','spaceV240','spaceLeg','heatNew','heatQty'].forEach(k=>delete o.hvac[k]);
+  o.hvac.heatSrc={heatpump:false,furnace:false,storage:false,space:false,...o.hvac.heatSrc};
+  HVL.forEach(([key])=>{ if(!Array.isArray(o[key])) o[key]=[]; });
   // Saves and spreadsheets from before the Note 4 confirmation: a ticked Note 4 box counts as confirmed.
   if(o.cookCombine===true&&o.cookVerified===undefined) o.cookVerified=true;
   return o;
