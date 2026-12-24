@@ -222,3 +222,6 @@ grant execute on function public.loadcalc_is_allowed(), public.loadcalc_builders
   public.loadcalc_add_job(text, text), public.loadcalc_rename_job(uuid, text), public.loadcalc_list(boolean),
   public.loadcalc_get(uuid), public.loadcalc_save(uuid, uuid, text, jsonb, jsonb, uuid, text),
   public.loadcalc_edit(uuid, text, uuid, boolean) to authenticated;
+-- Helpers only the functions above use (applied as loadcalc_jobs_helpers_private).
+revoke all on function public.loadcalc_me(), public.loadcalc_check(), public.loadcalc_job_json(takeoff.drive_jobs),
+  public.loadcalc_calc_json(public.loadcalc_calcs) from authenticated;
