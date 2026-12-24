@@ -133,7 +133,7 @@ const ok = (cond, what) => { if (cond) pass++; else { fail++; console.log('FAIL'
   await p.waitForURL(/index\.html$/);
   await p.waitForFunction(() => !document.documentElement.classList.contains('gate'));
   ok((await p.locator('#jbPath').innerText()) === 'Not saved to a job', 'after signing in, back to the calculator, not saved to a job yet');
-  await p.click('#jbBack');
+  await p.click('#navCalcs');
 
   // 2. The list, empty, and the New load calc card (shared builders and jobs).
   await p.waitForSelector('.page-head h1:text("Load calcs")');
@@ -160,6 +160,10 @@ const ok = (cond, what) => { if (cond) pass++; else { fail++; console.log('FAIL'
   const st = await p.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('-v1')))).state);
   ok(st.job.address === '123 Main St' && st.job.customer === 'Acme Homes', 'job and builder fill the blank job fields');
   ok(await p.locator('#jbSave').isDisabled(), 'Save is off with nothing changed');
+  ok(await p.locator('#lcnav').isVisible() && /tester@example\.com/.test(await text('#lcnav')), 'the calculator shows the side menu on a computer');
+  ok(!(await p.locator('#jbBack').isVisible()), 'with the menu showing, the strip leaves out its own Load calcs link');
+  ok(await p.evaluate(() => document.querySelector('.wrap').getBoundingClientRect().left >= 224), 'the page sits beside the menu, not under it');
+  await p.screenshot({ path: OUT + 'calc-menu-desktop.png' });
 
   // 4. A change, then Save: a second version with the result for the list.
   await p.fill('#sqft', '2400'); await p.locator('#sqft').blur();
@@ -250,12 +254,17 @@ const ok = (cond, what) => { if (cond) pass++; else { fail++; console.log('FAIL'
   // 10. Phone look, then sign out and someone not on the list.
   await p.setViewportSize({ width: 390, height: 844 });
   await p.screenshot({ path: OUT + 'calc-strip-phone.png' });
+  ok(!(await p.locator('#lcnav').isVisible()) && await p.locator('#jbBack').isVisible(), 'on a phone: no side menu, the strip has the Load calcs link');
   await p.goto(SITE_URL + 'jobs.html'); await p.waitForSelector('ul.job-list li');
   await p.screenshot({ path: OUT + 'jobs-list-phone.png' });
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling on a phone');
   ok(await p.evaluate(() => document.querySelector('form.card').getBoundingClientRect().top < document.querySelector('.card-flush').getBoundingClientRect().top),
     'on a phone, New load calc comes before the list, as New takeoff does');
-  await p.click('#sign-out'); await p.waitForSelector('form h1:text("Sign in")');
+  await p.setViewportSize({ width: 1280, height: 1000 });
+  await p.goto(SITE_URL + 'index.html#calc=' + first.id);
+  await p.waitForFunction(() => /^Saved/.test(document.getElementById('jbState').textContent));
+  await p.click('#navOut'); await p.waitForURL(/jobs\.html/); await p.waitForSelector('form h1:text("Sign in")');
+  ok(true, "the calculator's menu signs out");
   await p.goto(SITE_URL + 'index.html#calc=' + first.id);
   await p.waitForURL(/jobs\.html/);
   ok(true, 'signed out, the calculator goes back to sign-in');

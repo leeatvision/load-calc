@@ -134,6 +134,24 @@ details.job[open] summary{margin-bottom:10px}
 .status:empty{display:none}
 /* Saved calcs (jobs.html): the strip naming the open calc, with Save and History. Hidden until signed in. */
 html.gate .wrap,html.gate .mbar{visibility:hidden}
+/* The side menu of the Load calcs page (jobs.html, from the takeoff app's stylesheet), on screens over 900 px. Phones keep
+   the strip's "Load calcs" link: the result bar uses the bottom of the screen there. Shown once signed in. */
+@font-face{font-family:"Plus Jakarta Sans";src:url("plus-jakarta-sans-latin.woff2") format("woff2");font-weight:200 800;font-display:swap}
+.lcnav{display:none}
+@media (min-width:901px){
+  body:has(.lcnav:not([hidden])){padding-left:224px}
+  body:has(.lcnav:not([hidden])) .jobbar .jb-back{display:none}
+  .lcnav:not([hidden]){position:fixed;top:0;bottom:0;left:0;z-index:7;width:224px;display:flex;flex-direction:column;gap:2px;padding:18px 12px;background:#1a1a1a;overflow-y:auto;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.5}
+  .lcnav .brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;padding:0 8px 22px;font-size:16px;line-height:1.2}
+  .lcnav .brand span{display:block;font-weight:400;opacity:.75}
+  .lcnav .brand img{background:#fff;border-radius:6px;padding:3px;height:30px;width:auto}
+  .lcnav a,.lcnav button{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;font:inherit;font-weight:500;color:#c8ccd2;text-decoration:none;background:none;border:none;cursor:pointer;text-align:left}
+  .lcnav svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .lcnav a:hover,.lcnav button:hover{background:rgba(255,255,255,.07);color:#fff}
+  .lcnav a.active{background:color-mix(in srgb,var(--accent) 22%,transparent);color:#fff}
+  .lcnav .nav-foot{display:flex;flex-direction:column;gap:4px;margin-top:auto;padding-top:16px}
+  .lcnav .who{color:#9aa1ab;font-size:12px;padding:0 12px;word-break:break-all}
+}
 .jobbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;margin:0 0 14px;background:var(--surface);border:1px solid var(--line);border-radius:6px}
 .jobbar .jb-back{color:var(--accent-text);font-weight:600;text-decoration:none;white-space:nowrap}
 .jobbar .jb-what{flex:1 1 220px;min-width:0;display:flex;flex-direction:column}
@@ -216,6 +234,12 @@ html.gate .wrap,html.gate .mbar{visibility:hidden}
 </style>
 <link rel="stylesheet" href="brand.css">
 
+<nav class="lcnav" id="lcnav" hidden>
+  <div class="brand"><img src="logo-mark.png" alt=""><div>%%HEADER_NAME%% <span>%%HEADER_TAG%%</span></div></div>
+  <a href="jobs.html" id="navCalcs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Load calcs</a>
+  <a href="index.html" class="active" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>Calculator</a>
+  <div class="nav-foot"><span class="who" id="navWho"></span><button type="button" id="navOut"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>Sign out</button></div>
+</nav>
 <div class="wrap">
   <div class="jobbar" id="jobbar" hidden>
     <a class="jb-back" id="jbBack" href="jobs.html">&lsaquo; Load calcs</a>
@@ -2073,12 +2097,10 @@ async function openVersion(vid,when){
 if(CLOUD){
   $('jbSave').addEventListener('click',()=>{ if(CALC) saveCalc(); else location.href='jobs.html?start=current'; });
   $('jbMore').addEventListener('click',()=>{ const p=$('jbPanel'); p.hidden=!p.hidden; $('jbMore').setAttribute('aria-expanded',String(!p.hidden)); if(!p.hidden) paintPanel(); });
-  $('jbBack').addEventListener('click',async e=>{
-    if(!dirty()) return;
-    e.preventDefault();
-    if(confirm(`Save the changes to "${CALC.name}" first?\n\nCancel leaves them on this device only; they're still here when the calc is opened again.`)){ if(!await saveCalc()) return; }
-    location.href='jobs.html';
-  });
+  // Leaving with changes not saved: offer to save them first (they stay on the device either way).
+  const offerSave=async()=>{ if(dirty()&&confirm(`Save the changes to "${CALC.name}" first?\n\nCancel leaves them on this device only; they're still here when the calc is opened again.`)) return saveCalc(); return true; };
+  for(const id of ['jbBack','navCalcs']) $(id).addEventListener('click',async e=>{ if(!dirty()) return; e.preventDefault(); if(await offerSave()) location.href='jobs.html'; });
+  $('navOut').addEventListener('click',async()=>{ if(!await offerSave()) return; await CLOUD.auth.signOut(); location.href='jobs.html'; });
   $('jbPanel').addEventListener('click',async e=>{
     const b=e.target.closest('button'); if(!b||!CALC) return;
     if(b.dataset.ver) return openVersion(b.dataset.ver,b.dataset.when);
@@ -2103,6 +2125,7 @@ async function cloudStart(){
   const ok=await CLOUD.rpc('loadcalc_is_allowed');
   if(!ok.error&&!ok.data){ location.replace('jobs.html'); return; }
   document.documentElement.classList.remove('gate');
+  $('navWho').textContent=session.user.email||''; $('lcnav').hidden=false;
   paintBar();
   if(ok.error){ note('Can\u2019t reach the database: saving and opening saved calcs are unavailable until the connection is back. The calculator still works.'); return; }
   try{
