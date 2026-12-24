@@ -4,7 +4,6 @@
 #   secret   CLOUDFLARE_API_TOKEN   a Cloudflare API token with Account → Cloudflare Pages → Edit
 #   variable CLOUDFLARE_ACCOUNT_ID  the Cloudflare account ID
 # The brand files come from the private brand repo exactly as in deploy.yml (BRAND_REPO, BRAND_PATH, BRAND_TOKEN).
-# Until the token is set, this workflow stops at the deploy step and the GitHub Pages site carries on.
 name: Deploy to Cloudflare Pages
 
 on:
