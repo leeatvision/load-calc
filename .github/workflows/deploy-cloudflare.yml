@@ -1,4 +1,4 @@
-# Builds the calculator and publishes it to Cloudflare Pages (project "load-calc", load-calc.pages.dev)
+# Builds the calculator and publishes it to Cloudflare Pages (project "vision-load-calc", vision-load-calc.pages.dev)
 # on every push to main. A static web page only: no Functions or Workers code is deployed.
 # One-time setup, in this repo's Settings → Secrets and variables → Actions:
 #   secret   CLOUDFLARE_API_TOKEN   a Cloudflare API token with Account → Cloudflare Pages → Edit
@@ -41,7 +41,7 @@ jobs:
         env:
           REQUIRE_BRAND: "1"
       # Wrangler is pinned to an exact version so a new release can't change the deploy.
-      - run: npx --yes wrangler@4.177.0 pages deploy _site --project-name=load-calc --branch=main --commit-dirty=true
+      - run: npx --yes wrangler@4.177.0 pages deploy _site --project-name=vision-load-calc --branch=main --commit-dirty=true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
