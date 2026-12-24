@@ -134,14 +134,30 @@ details.job[open] summary{margin-bottom:10px}
 .status:empty{display:none}
 /* Saved calcs (jobs.html): the strip naming the open calc, with Save and History. Hidden until signed in. */
 html.gate .wrap,html.gate .mbar{visibility:hidden}
-/* The side menu of the Load calcs page (jobs.html, from the takeoff app's stylesheet), on screens over 900 px. Phones keep
-   the strip's "Load calcs" link: the result bar uses the bottom of the screen there. Shown once signed in. */
+/* The menu of the Load calcs page (jobs.html, from the takeoff app's stylesheet), once signed in: as in the takeoff app,
+   a header bar and icon tabs along the bottom on phones and tablets, a side bar on screens over 900 px. */
 @font-face{font-family:"Plus Jakarta Sans";src:url("plus-jakarta-sans-latin.woff2") format("woff2");font-weight:200 800;font-display:swap}
-.lcnav{display:none}
+.lcbar{display:none}
+.lcnav[hidden],.lcbar[hidden]{display:none!important}
+body:has(.lcnav:not([hidden])) .jobbar .jb-back{display:none}
+@media (max-width:900px){
+  .lcbar{display:flex;align-items:center;position:sticky;top:0;z-index:6;margin-top:calc(-1 * env(safe-area-inset-top,0px));padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;background:#fff;color:#1E1E1E;border-bottom:3px solid var(--accent);font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.5}
+  .lcbar .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px}
+  .lcbar .brand img{height:28px;width:auto}
+  .lcbar .brand span{font-weight:400;opacity:.75}
+  .lcnav{position:fixed;left:0;right:0;bottom:0;z-index:7;display:grid;grid-template-columns:repeat(3,1fr);height:calc(60px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);background:#fff;border-top:1px solid #E0E0E0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .lcnav .brand,.lcnav .who{display:none}
+  .lcnav .nav-foot{display:contents}
+  .lcnav a,.lcnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:inherit;font-size:12px;font-weight:600;line-height:1.1;color:#606060;text-decoration:none;background:none;border:none;padding:0;cursor:pointer}
+  .lcnav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .lcnav a.active{color:var(--accent-text)}
+  /* the result bar sits just above the tabs */
+  body:has(.lcnav:not([hidden])) .mbar{bottom:calc(60px + env(safe-area-inset-bottom,0px));padding-bottom:10px}
+  body:has(.lcnav:not([hidden])) .wrap{padding-bottom:calc(156px + env(safe-area-inset-bottom,0px))}
+}
 @media (min-width:901px){
   body:has(.lcnav:not([hidden])){padding-left:224px}
-  body:has(.lcnav:not([hidden])) .jobbar .jb-back{display:none}
-  .lcnav:not([hidden]){position:fixed;top:0;bottom:0;left:0;z-index:7;width:224px;display:flex;flex-direction:column;gap:2px;padding:18px 12px;background:#1a1a1a;overflow-y:auto;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.5}
+  .lcnav{position:fixed;top:0;bottom:0;left:0;z-index:7;width:224px;display:flex;flex-direction:column;gap:2px;padding:18px 12px;background:#1a1a1a;overflow-y:auto;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.5}
   .lcnav .brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;padding:0 8px 22px;font-size:16px;line-height:1.2}
   .lcnav .brand span{display:block;font-weight:400;opacity:.75}
   .lcnav .brand img{background:#fff;border-radius:6px;padding:3px;height:30px;width:auto}
@@ -234,6 +250,7 @@ html.gate .wrap,html.gate .mbar{visibility:hidden}
 </style>
 <link rel="stylesheet" href="brand.css">
 
+<header class="lcbar" id="lcbar" hidden><div class="brand"><img src="logo-mark.png" alt="">%%HEADER_NAME%% <span>%%HEADER_TAG%%</span></div></header>
 <nav class="lcnav" id="lcnav" hidden>
   <div class="brand"><img src="logo-mark.png" alt=""><div>%%HEADER_NAME%% <span>%%HEADER_TAG%%</span></div></div>
   <a href="jobs.html" id="navCalcs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>Load calcs</a>
@@ -2125,7 +2142,7 @@ async function cloudStart(){
   const ok=await CLOUD.rpc('loadcalc_is_allowed');
   if(!ok.error&&!ok.data){ location.replace('jobs.html'); return; }
   document.documentElement.classList.remove('gate');
-  $('navWho').textContent=session.user.email||''; $('lcnav').hidden=false;
+  $('navWho').textContent=session.user.email||''; $('lcnav').hidden=false; $('lcbar').hidden=false;
   paintBar();
   if(ok.error){ note('Can\u2019t reach the database: saving and opening saved calcs are unavailable until the connection is back. The calculator still works.'); return; }
   try{

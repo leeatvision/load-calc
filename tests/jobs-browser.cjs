@@ -254,7 +254,13 @@ const ok = (cond, what) => { if (cond) pass++; else { fail++; console.log('FAIL'
   // 10. Phone look, then sign out and someone not on the list.
   await p.setViewportSize({ width: 390, height: 844 });
   await p.screenshot({ path: OUT + 'calc-strip-phone.png' });
-  ok(!(await p.locator('#lcnav').isVisible()) && await p.locator('#jbBack').isVisible(), 'on a phone: no side menu, the strip has the Load calcs link');
+  ok(await p.locator('#lcbar').isVisible() && !(await p.locator('#jbBack').isVisible()), 'on a phone: the header bar, as in the takeoff app');
+  ok(await p.evaluate(() => { const n = document.getElementById('lcnav').getBoundingClientRect(), m = document.getElementById('mbar').getBoundingClientRect();
+    return n.bottom === innerHeight && n.height < 80 && Math.abs(m.bottom - n.top) < 1; }), 'on a phone: tabs along the bottom, the result bar just above them');
+  await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => { const last = [...document.querySelectorAll('.wrap > *')].filter((e) => e.offsetHeight).pop().getBoundingClientRect();
+    return last.bottom <= document.getElementById('mbar').getBoundingClientRect().top + 1; }), 'on a phone: the end of the page clears the result bar and tabs');
+  await p.screenshot({ path: OUT + 'calc-bottom-phone.png' }); await p.evaluate(() => window.scrollTo(0, 0));
   await p.goto(SITE_URL + 'jobs.html'); await p.waitForSelector('ul.job-list li');
   await p.screenshot({ path: OUT + 'jobs-list-phone.png' });
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling on a phone');
