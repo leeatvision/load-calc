@@ -10,6 +10,7 @@
 <link rel="icon" type="image/png" href="icon-192.png?v=2">
 <link rel="manifest" href="manifest.webmanifest">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<script>/* Signed-in pages: hidden until the sign-in check (saved calcs, below) has run. */if(/^https:\/\//.test('%%SUPABASE_URL%%'))document.documentElement.classList.add('gate')</script>
 <title>%%TAB_TITLE%%</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 </head><body>
@@ -131,6 +132,27 @@ details.job[open] summary{margin-bottom:10px}
 .actions.sub .btn{font-size:14px;padding:8px 14px}
 .actions .btn{flex:0 0 auto;white-space:nowrap;padding:10px 18px;font-size:15px;text-align:center}
 .status:empty{display:none}
+/* Saved calcs (jobs.html): the strip naming the open calc, with Save and History. Hidden until signed in. */
+html.gate .wrap,html.gate .mbar{visibility:hidden}
+.jobbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;margin:0 0 14px;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+.jobbar .jb-back{color:var(--accent-text);font-weight:600;text-decoration:none;white-space:nowrap}
+.jobbar .jb-what{flex:1 1 220px;min-width:0;display:flex;flex-direction:column}
+.jobbar .jb-path{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jobbar .jb-name{font-weight:700;overflow-wrap:anywhere}
+.jobbar .jb-state{font-size:13px;color:var(--muted)}
+.jobbar .jb-state.dirty{color:var(--warn);font-weight:600}
+.jobbar .jb-btns{display:flex;gap:8px}
+.jbpanel{margin:-6px 0 14px;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:6px;font-size:14px}
+.jbpanel h3{font-size:15px;margin:4px 0 8px}
+.jbpanel .jb-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px}
+.jbpanel .jb-row input{flex:1 1 200px;min-height:40px;padding:6px 10px;border:1px solid var(--field);border-radius:4px;font:inherit;background:var(--surface);color:var(--ink)}
+.jbpanel ul{list-style:none;margin:0;padding:0}
+.jbpanel li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.jbpanel li .when{font-weight:600}
+.jbpanel li .what{flex:1 1 200px;color:var(--muted)}
+.jbnote{margin:-6px 0 14px;padding:10px 12px;border-radius:6px;background:var(--warn-soft);color:var(--warn);font-size:14px}
+.jbnote:empty{display:none}
+@media (max-width:520px){.jobbar .jb-btns{flex:1 1 100%}.jobbar .jb-btns .btn{flex:1}}
 .btn{appearance:none;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:4px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;transition:background-color 150ms cubic-bezier(0.4,0,0.2,1)}
 .btn:not(.ghost):not(:disabled):hover{background:var(--accent-hover);border-color:var(--accent-hover)}
 .btn.ghost:hover{border-color:var(--muted)}
@@ -195,6 +217,14 @@ details.job[open] summary{margin-bottom:10px}
 <link rel="stylesheet" href="brand.css">
 
 <div class="wrap">
+  <div class="jobbar" id="jobbar" hidden>
+    <a class="jb-back" id="jbBack" href="jobs.html">&lsaquo; Load calcs</a>
+    <div class="jb-what"><span class="jb-path" id="jbPath"></span><span class="jb-name" id="jbName"></span></div>
+    <span class="jb-state" id="jbState" role="status"></span>
+    <div class="jb-btns"><button class="btn" type="button" id="jbSave">Save</button><button class="btn ghost" type="button" id="jbMore" aria-expanded="false" aria-controls="jbPanel">History</button></div>
+  </div>
+  <div class="jbnote" id="jbNote" role="status"></div>
+  <div class="jbpanel" id="jbPanel" hidden></div>
   <header class="top">
     <div>
       <div class="eyebrow"><img class="mark" src="logo-mark.png" alt="" width="34" height="19">%%COMPANY%%</div>
@@ -305,6 +335,7 @@ details.job[open] summary{margin-bottom:10px}
 </div>
 <div class="mbar" id="mbar"></div>
 
+<script src="vendor/supabase-2.120.1.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script>
@@ -1061,10 +1092,14 @@ function migrateHV(o){
   return o;
 }
 let S=null; let isExample=true;
-try{const raw=localStorage.getItem(KEY); if(raw){const o=JSON.parse(raw); S=o.state; isExample=!!o.example;}}catch(e){}
+// The saved calc open on this device (jobs.html), or null: {id, name, builder, job, jobId, base: the version it was
+// opened at, saved: that version's input as JSON, removed}. Unsaved changes stay on the device until saved.
+let CALC=null;
+try{const raw=localStorage.getItem(KEY); if(raw){const o=JSON.parse(raw); S=o.state; isExample=!!o.example; CALC=o.calc||null;}}catch(e){}
 if(!S){S=example(); isExample=true;}
 migrateHV(S);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({state:S,example:isExample}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({state:S,example:isExample,calc:CALC}))}catch(e){} if(typeof onSave==='function') onSave();};
+var onSave=null; // set by the saved-calcs code below (var: save() may run before it)
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=LC.fmt;
@@ -1912,9 +1947,176 @@ document.addEventListener('click',async e=>{
 });
 loadCatalog();
 
+// ---------- Saved calcs, by builder and job (jobs.html) ----------
+// With a database (the live site), the calculator needs sign-in: the same email and PIN as the Load calcs page, which
+// signs people in. A calc opens here as #calc=<id>; jobs.html starts a new one as #new=<job id>&name=…&start=….
+// Every save adds a version (nothing is overwritten); changes not saved yet stay on this device, in the local copy.
+// A build without a database (a local preview, the tests) has none of this: the calculator works on its own.
+const CLOUD=/^https:\/\//.test(SB_URL)&&window.supabase?window.supabase.createClient(SB_URL,SB_KEY):null;
+const START=location.hash;
+const NEXT_KEY='loadcalc-next';
+const stateJSON=()=>JSON.stringify(S);
+const whenTxt=t=>t?new Date(t).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}):'';
+const whoOf=e=>String(e||'').split('@')[0];
+let saving=false;
+const dirty=()=>!!CALC&&stateJSON()!==CALC.saved;
+const scratchDirty=()=>!CALC&&!isExample&&stateJSON()!==JSON.stringify(blank());
+const note=t=>{$('jbNote').textContent=t||'';};
+function calcSummary(){
+  try{ const r=LC[S.method](S); return {method:S.method,va:Math.round(r.total||0),amps:r.amps??null,service:r.service??null,
+    provisional:!!(r.provisional&&r.provisional.length),address:(S.job&&S.job.address)||'',customer:(S.job&&S.job.customer)||'',sqft:S.sqft||''}; }
+  catch(e){ return {method:S.method}; }
+}
+function paintBar(){
+  if(!CLOUD) return;
+  $('jobbar').hidden=false;
+  if(!CALC){
+    $('jbPath').textContent='Not saved to a job'; $('jbName').textContent=isExample?'NEC example house':'This calculation';
+    $('jbState').textContent=''; $('jbState').classList.remove('dirty');
+    $('jbSave').textContent='Save to a job…'; $('jbSave').disabled=false; $('jbMore').hidden=true; $('jbPanel').hidden=true; return;
+  }
+  $('jbPath').textContent=[CALC.builder,CALC.job].filter(Boolean).join(' › ');
+  $('jbName').textContent=CALC.name+(CALC.removed?' (taken off the list)':'');
+  const d=dirty(); $('jbState').classList.toggle('dirty',d&&!saving);
+  $('jbState').textContent=saving?'Saving…':d?'Unsaved changes':CALC.savedAt?'Saved '+whenTxt(CALC.savedAt):'';
+  $('jbSave').textContent='Save'; $('jbSave').disabled=saving||!d; $('jbMore').hidden=false;
+}
+onSave=paintBar;
+
+// Saves the calculator's input as the calc's newest version. Both saves are kept when someone else saved in between.
+async function saveCalc(why){
+  if(!CALC||saving) return false;
+  saving=true; paintBar();
+  try{
+    const text=stateJSON(), state=JSON.parse(text);
+    const {data,error}=await CLOUD.rpc('loadcalc_save',{p_calc:CALC.id,p_job:null,p_name:null,p_state:state,p_summary:calcSummary(),p_base:CALC.base,p_note:why||null});
+    if(error) throw error;
+    const c=data.calc;
+    Object.assign(CALC,{base:data.version,saved:text,savedAt:data.saved_at,removed:false,name:c.name,builder:c.builder,job:c.job,jobId:c.drive_job_id});
+    isExample=false;
+    note(data.conflict?`${whoOf(data.conflict.saved_by)} also saved this calc (${whenTxt(data.conflict.saved_at)}) after it was opened here. Both saves are kept: open History to compare them.`:'');
+    return true;
+  }catch(e){ note('Not saved: '+(e.message||e)+' The changes are still on this device.'); return false; }
+  finally{ saving=false; save(); if(!$('jbPanel').hidden) paintPanel(); }
+}
+
+// Before another calc replaces this one on the device: save its changes, or ask about inputs saved to no job.
+async function leaveCurrent(targetId,keepScratch){
+  if(CALC&&CALC.id!==targetId&&dirty()){
+    if(!await saveCalc('Saved automatically when another calc was opened on this device'))
+      throw new Error(`"${CALC.name}" has changes that couldn't be saved, so the other calc wasn't opened.`);
+  } else if(!CALC&&!keepScratch&&scratchDirty()&&!confirm('The calculator has inputs that aren\u2019t saved to any job. Open the saved calc anyway and lose them?\n\nCancel, then use \u201cSave to a job\u2026\u201d to keep them.'))
+    throw new Error('cancel');
+}
+
+async function openCalc(id){
+  const {data,error}=await CLOUD.rpc('loadcalc_get',{p_id:id});
+  if(error) throw error;
+  const info={id,name:data.name,builder:data.builder,job:data.job,jobId:data.drive_job_id,removed:data.removed};
+  if(CALC&&CALC.id===id&&dirty()){   // changes on this device that weren't saved: keep them
+    Object.assign(CALC,info);
+    note(CALC.base!==data.latest_version?`This device's unsaved changes are kept. ${whoOf(data.saved_by)} saved a newer copy (${whenTxt(data.saved_at)}); saving keeps both in History.`:'');
+  } else {
+    const st=data.state&&typeof data.state==='object'?data.state:blank();
+    migrateHV(st); S=st; isExample=false; renderAll();
+    CALC={...info,base:data.latest_version,savedAt:data.saved_at,saved:stateJSON()};
+  }
+  save(); renderAll();
+  history.replaceState(null,'','#calc='+id);
+}
+
+// A new calc from jobs.html: blank, the NEC example, or a copy of what's in the calculator now.
+async function newCalc(p){
+  const job=p.get('new'), start=p.get('start')||'blank';
+  await leaveCurrent(null,start==='current');
+  let st;
+  if(start==='example') st=example();
+  else if(start==='current') st=JSON.parse(stateJSON());
+  else { st=blank(); st.method=S.method; }
+  migrateHV(st);
+  // The job's names fill blank job fields (the job folder is usually the street address; the builder is the customer).
+  st.job=st.job||{};
+  if(!st.job.address&&p.get('jobname')) st.job.address=p.get('jobname');
+  if(!st.job.customer&&p.get('builder')) st.job.customer=p.get('builder');
+  S=st; isExample=false; CALC=null; renderAll();
+  const text=stateJSON();
+  const {data,error}=await CLOUD.rpc('loadcalc_save',{p_calc:null,p_job:job,p_name:p.get('name')||'Load calc',p_state:JSON.parse(text),p_summary:calcSummary(),p_base:null,p_note:null});
+  if(error){ save(); throw new Error('The new calc wasn\u2019t saved: '+error.message+' Its inputs are in the calculator; use \u201cSave to a job\u2026\u201d to try again.'); }
+  const c=data.calc;
+  CALC={id:c.id,name:c.name,builder:c.builder,job:c.job,jobId:c.drive_job_id,removed:false,base:data.version,savedAt:data.saved_at,saved:text};
+  save(); renderAll();
+  history.replaceState(null,'','#calc='+c.id);
+}
+
+// The History panel: rename, take off the list or put back, and every save (open any of them).
+async function paintPanel(){
+  const p=$('jbPanel'); if(!CALC){ p.hidden=true; return; }
+  p.innerHTML=`<h3>Name</h3><div class="jb-row"><input id="jbRename" maxlength="120" aria-label="Name of this calc" value="${esc(CALC.name)}"><button class="btn ghost" type="button" id="jbRenameBtn">Save name</button></div>
+    <div class="jb-row"><button class="btn ghost" type="button" id="jbRemove">${CALC.removed?'Put back on the list':'Take off the list'}</button><span class="hint" style="margin:0">Nothing is deleted. A calc taken off the list can be found with More filters on the Load calcs page.</span></div>
+    <h3>History</h3><ul id="jbHist"><li class="hint">Loading…</li></ul>`;
+  const {data,error}=await CLOUD.from('loadcalc_versions').select('id,saved_at,saved_by,summary,note').eq('calc_id',CALC.id).order('saved_at',{ascending:false}).limit(200);
+  const ul=$('jbHist'); if(!ul) return;
+  if(error){ ul.innerHTML=`<li>Couldn't load the history: ${esc(error.message)}</li>`; return; }
+  ul.innerHTML=data.map(v=>{ const s=v.summary||{}, now=v.id===CALC.base;
+    const what=[s.service?`${s.service} A service`:'',s.method?MM[s.method]?.short+' method':'',s.provisional?'provisional':'',v.note||''].filter(Boolean).join(' · ');
+    return `<li><span class="when">${esc(whenTxt(v.saved_at))}</span><span>${esc(whoOf(v.saved_by))}</span><span class="what">${esc(what)}</span>${now?'<span class="hint" style="margin:0">Latest</span>':`<button class="btn ghost" type="button" data-ver="${v.id}" data-when="${esc(v.saved_at)}">Open</button>`}</li>`; }).join('')||'<li class="hint">No saves yet.</li>';
+}
+async function openVersion(vid,when){
+  if(dirty()&&!await saveCalc('Saved automatically before an older save was opened')) return;
+  const {data,error}=await CLOUD.from('loadcalc_versions').select('state').eq('id',vid).single();
+  if(error) return note('Couldn\u2019t open that save: '+error.message);
+  const st=data.state; migrateHV(st); S=st; save(); renderAll();
+  note(`Showing the save from ${whenTxt(when)}. Save to make it the latest; every save stays in History.`);
+  paintPanel();
+}
+
+if(CLOUD){
+  $('jbSave').addEventListener('click',()=>{ if(CALC) saveCalc(); else location.href='jobs.html?start=current'; });
+  $('jbMore').addEventListener('click',()=>{ const p=$('jbPanel'); p.hidden=!p.hidden; $('jbMore').setAttribute('aria-expanded',String(!p.hidden)); if(!p.hidden) paintPanel(); });
+  $('jbBack').addEventListener('click',async e=>{
+    if(!dirty()) return;
+    e.preventDefault();
+    if(confirm(`Save the changes to "${CALC.name}" first?\n\nCancel leaves them on this device only; they're still here when the calc is opened again.`)){ if(!await saveCalc()) return; }
+    location.href='jobs.html';
+  });
+  $('jbPanel').addEventListener('click',async e=>{
+    const b=e.target.closest('button'); if(!b||!CALC) return;
+    if(b.dataset.ver) return openVersion(b.dataset.ver,b.dataset.when);
+    if(b.id==='jbRenameBtn'||b.id==='jbRemove'){
+      b.disabled=true;
+      const args=b.id==='jbRemove'?{p_id:CALC.id,p_removed:!CALC.removed}:{p_id:CALC.id,p_name:$('jbRename').value};
+      const {data,error}=await CLOUD.rpc('loadcalc_edit',args);
+      b.disabled=false;
+      if(error) return note(error.message);
+      CALC.name=data.name; CALC.removed=data.removed; note(''); save(); paintPanel();
+    }
+  });
+  $('jbPanel').addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.id==='jbRename'){ e.preventDefault(); $('jbRenameBtn').click(); } });
+}
+
+// Sign-in first: the Load calcs page signs people in and sends them back here. A device that's offline keeps
+// working on its local copy, with saving unavailable.
+async function cloudStart(){
+  if(!CLOUD) return;
+  const {data:{session}}=await CLOUD.auth.getSession();
+  if(!session){ try{sessionStorage.setItem(NEXT_KEY,'index.html'+START);}catch(e){} location.replace('jobs.html'); return; }
+  const ok=await CLOUD.rpc('loadcalc_is_allowed');
+  if(!ok.error&&!ok.data){ location.replace('jobs.html'); return; }
+  document.documentElement.classList.remove('gate');
+  paintBar();
+  if(ok.error){ note('Can\u2019t reach the database: saving and opening saved calcs are unavailable until the connection is back. The calculator still works.'); return; }
+  try{
+    if(/^#new=/.test(START)) await newCalc(new URLSearchParams(START.slice(1)));
+    else { const m=START.match(/^#calc=([0-9a-f-]{36})$/), id=m?m[1]:CALC&&CALC.id; if(id){ await leaveCurrent(id); await openCalc(id); } }
+  }catch(e){ if(e.message==='cancel') history.replaceState(null,'',location.pathname); else note(e.message||String(e)); }
+  paintBar();
+}
+window.addEventListener('hashchange',()=>{ if(/^#(calc|new)=/.test(location.hash)) location.reload(); });
+
 renderAll();
-try{ if('scrollRestoration' in history) history.scrollRestoration='manual'; if(location.hash) history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+try{ if('scrollRestoration' in history) history.scrollRestoration='manual'; if(location.hash&&!/^#(calc|new)=/.test(location.hash)) history.replaceState(null,'',location.pathname+location.search); }catch(e){}
 window.scrollTo(0,0); window.addEventListener('pageshow',()=>window.scrollTo(0,0));
+cloudStart().catch(e=>{ console.error(e); document.documentElement.classList.remove('gate'); note('Saved calcs are unavailable: '+(e.message||e)); });
 })();
 </script>
 

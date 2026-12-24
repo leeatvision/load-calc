@@ -1,0 +1,11 @@
+/* The Load calcs page's own additions to the takeoff app's stylesheet (jobs/app.css). */
+
+/* Three menu items instead of the takeoff app's five. */
+@media (max-width: 900px) { .appnav { grid-template-columns: repeat(3, 1fr); } }
+
+/* Each calc's result in the list */
+.pill.svc { background: var(--accent-tint, #e3f3ea); color: var(--accent-text, #1f7a46); white-space: nowrap; }
+.nodb { max-width: 560px; margin: 40px auto; }
+
+/* Phones: "New load calc" above the list, as the takeoff app's "New takeoff" (there the side column has two cards). */
+@media (max-width: 1000px) { .home-side > form.card:last-child { order: -1; } }

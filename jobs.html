@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Load Calc">
+  <meta name="robots" content="noindex, nofollow">
+  <title>%%TAB_TITLE%%</title>
+  <meta name="theme-color" content="%%THEME_COLOR%%">
+  <meta name="company-short" content="%%COMPANY_SHORT%%">
+  <meta name="supabase-url" content="%%SUPABASE_URL%%">
+  <meta name="supabase-key" content="%%SUPABASE_KEY%%">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+  <link rel="icon" type="image/png" href="icon-192.png?v=2">
+  <link rel="stylesheet" href="jobs/app.css?v=%%VERSION%%">
+  <link rel="stylesheet" href="jobs/extra.css?v=%%VERSION%%">
+  <link rel="stylesheet" href="jobs-brand.css?v=%%VERSION%%">
+  <script src="vendor/supabase-2.120.1.js"></script>
+  <script type="module" src="jobs/app.js?v=%%VERSION%%"></script>
+</head>
+<body>
+  <!-- The Load calcs page: saved load calculations by builder and job, in the look of the company's takeoff app.
+       The calculator itself is index.html. -->
+  <header class="bar">
+    <div class="brand"><img src="logo-mark.png" alt="">%%HEADER_NAME%% <span>%%HEADER_TAG%%</span></div>
+  </header>
+  <!-- One menu: a bottom tab bar on phones and tablets, a side bar on desktops (as in the takeoff app).
+       Icons: Lucide outlines (ISC licence). -->
+  <nav id="nav" class="appnav" hidden>
+    <div class="brand side-only"><img src="logo-mark.png" alt=""><div>%%HEADER_NAME%% <span>%%HEADER_TAG%%</span></div></div>
+    <a href="#/" data-route="calcs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg><span>Load calcs</span></a>
+    <a href="index.html" data-route="calculator"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg><span>Calculator</span></a>
+    <div class="nav-foot">
+      <span id="who" class="side-only"></span>
+      <button id="sign-out" class="link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg><span>Sign out</span></button>
+    </div>
+  </nav>
+  <main id="main"><p class="muted">Loading…</p></main>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
