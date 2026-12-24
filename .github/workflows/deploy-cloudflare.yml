@@ -1,0 +1,47 @@
+# Builds the calculator and publishes it to Cloudflare Pages (project "load-calc", load-calc.pages.dev)
+# on every push to main. A static web page only: no Functions or Workers code is deployed.
+# One-time setup, in this repo's Settings → Secrets and variables → Actions:
+#   secret   CLOUDFLARE_API_TOKEN   a Cloudflare API token with Account → Cloudflare Pages → Edit
+#   variable CLOUDFLARE_ACCOUNT_ID  the Cloudflare account ID
+# The brand files come from the private brand repo exactly as in deploy.yml (BRAND_REPO, BRAND_PATH, BRAND_TOKEN).
+# Until the token is set, this workflow stops at the deploy step and the GitHub Pages site carries on.
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: ${{ vars.BRAND_REPO }}
+          token: ${{ secrets.BRAND_TOKEN }}
+          path: .brand-repo
+          sparse-checkout: ${{ vars.BRAND_PATH }}
+          persist-credentials: false
+      - run: test -n "$BRAND_PATH" && mv ".brand-repo/$BRAND_PATH" brand && rm -rf .brand-repo
+        env:
+          BRAND_PATH: ${{ vars.BRAND_PATH }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: node scripts/build.mjs
+        env:
+          REQUIRE_BRAND: "1"
+      # Wrangler is pinned to an exact version so a new release can't change the deploy.
+      - run: npx --yes wrangler@4.177.0 pages deploy _site --project-name=load-calc --branch=main --commit-dirty=true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
