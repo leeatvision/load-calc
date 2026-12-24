@@ -1,5 +1,6 @@
 {
   "company": "Your Company",
+  "tabTitle": "Load Calc",
   "themeColor": "#3B6FC4",
   "storagePrefix": "loadcalc",
   "supabaseUrl": "",

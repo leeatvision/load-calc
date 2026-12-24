@@ -12,6 +12,8 @@ if (dir === "brand-default" && process.env.REQUIRE_BRAND) {
 const b = JSON.parse(readFileSync(`${dir}/brand.json`, "utf8"));
 const values = {
   COMPANY: b.company, THEME_COLOR: b.themeColor, STORAGE: b.storagePrefix,
+  // The browser tab's title. Brands without one keep the calculator's own name.
+  TAB_TITLE: b.tabTitle || "Residential Service Sizing",
   SUPABASE_URL: b.supabaseUrl, SUPABASE_KEY: b.supabaseKey,
   PRINT_ACCENT: b.print.accent, PRINT_SOFT: b.print.soft, PRINT_TINT: b.print.tint, PRINT_PALE: b.print.pale,
 };
