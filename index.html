@@ -2117,7 +2117,7 @@ if(CLOUD){
   // Leaving with changes not saved: offer to save them first (they stay on the device either way).
   const offerSave=async()=>{ if(dirty()&&confirm(`Save the changes to "${CALC.name}" first?\n\nCancel leaves them on this device only; they're still here when the calc is opened again.`)) return saveCalc(); return true; };
   for(const id of ['jbBack','navCalcs']) $(id).addEventListener('click',async e=>{ if(!dirty()) return; e.preventDefault(); if(await offerSave()) location.href='jobs.html'; });
-  $('navOut').addEventListener('click',async()=>{ if(!await offerSave()) return; await CLOUD.auth.signOut(); location.href='jobs.html'; });
+  $('navOut').addEventListener('click',async()=>{ if(!await offerSave()) return; await CLOUD.auth.signOut({ scope: "local" }); location.href='jobs.html'; });
   $('jbPanel').addEventListener('click',async e=>{
     const b=e.target.closest('button'); if(!b||!CALC) return;
     if(b.dataset.ver) return openVersion(b.dataset.ver,b.dataset.when);
